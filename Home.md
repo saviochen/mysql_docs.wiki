@@ -7,7 +7,7 @@
 * mini transaction与redo日志
 * redo日志落盘与check point
 * crash recovery过程
-* mvcc，undo和purge
+* mvcc、undo和purge
 
 ## 2 复制
 * binlog格式介绍
