@@ -19,14 +19,14 @@ MySQL-8.0中新增了resource group资源组的功能。MySQL资源组的想法�
 resource group在复制的主从库中需要分别单独配置，因此create、alter、drop资源组的操作是不会记录binlog的。
 
 # 2. MySQL resource group的实现
-在简单了解了resource group的功能后，接下来我们了解一下resource group的实现。resource group功能包括引入新的语法，新的parse classes，核心运行时组件、持久化组件、Performance schema组件、权限鉴定组件、query hints组件等。本文将基于MySQL-8.0.22的源码介绍新增的parser classes、平台相关API、运行时组件、PFS组件、持久化组件等部分，对其他模块感兴趣的同学欢迎参考官方WL#9467。
+在简单了解了resource group的功能后，接下来我们了解一下resource group的实现。resource group功能包括引入新的语法，新的parse classes，核心运行时组件、持久化组件、Performance schema组件、权限鉴定组件、query hints组件等。本文将基于MySQL-8.0.22的源码介绍新增的parser classes、平台相关API、运行时组件、PFS组件、持久化组件等部分，对其他模块感兴趣的同学欢迎参考官方[WL#9467](https://dev.mysql.com/worklog/task/?id=9467)。
 
 ## 2.1 新增的Parser classes
 在旧版本的MySQL中（例如MySQL-5.7），不同的sql_command需要执行什么操作是全部罗列在mysql_execute_command中的。因此在旧的版本中mysql_execute_command函数非常臃肿复杂，代码量接近3000行，难以维护。为了增加代码的可读性以及可维护性，MySQL 8.0对从语法解析到命令执行的全路径做了重构，将大部分parse和execute模块封装进了Parser classes中，这次介绍的resource group也不例外。
 
 新增的Parser类包括两类：一类是PT_create_resource_group、PT_alter_resource_group、PT_drop_resource_group、PT_set_resource_group，都继承自Parse_tree_root，是词法语法分析完后创建的，用来设置sql_command，完成基本参数检查的类。另一类是Sql_cmd_create_resource_group、Sql_cmd_alter_resource_group、Sql_cmd_drop_resource_group、Sql_cmd_set_resource_group，继承自Sql_cmd，封装了mysql server处理不同类型的请求时的具体行为的类。PT_create_resource_group是Sql_cmd_create_resource_group的友元，能够访问后者的所有变量。
 
-下面以PT_create_resource_group为例进行简单地介绍。
+下面以PT_create_resource_group为例进行简单地介绍：
 ```
 class PT_create_resource_group final : public Parse_tree_root {                     
   resourcegroups::Sql_cmd_create_resource_group sql_cmd;                            
@@ -75,7 +75,7 @@ class Sql_cmd_create_resource_group : public Sql_cmd {
   bool m_enabled;
 };
 ```
-resourcegroups::Sql_cmd_create_resource_group::execute中封装了上述行为，下面我们简单看一下resourcegroups::Sql_cmd_create_resource_group::execute的逻辑。
+resourcegroups::Sql_cmd_create_resource_group::execute中封装了上述行为，下面我们简单看一下resourcegroups::Sql_cmd_create_resource_group::execute的逻辑：
 ```
 bool resourcegroups::Sql_cmd_create_resource_group::execute(THD *thd) {                                                                            
   // 如果当前系统是只读的，则直接错误                                                                                
@@ -111,7 +111,7 @@ bool resourcegroups::Sql_cmd_create_resource_group::execute(THD *thd) {
 }    
 ```
 ## 2.2 平台相关API
-不同的平台对于CPU优先级配置的API不尽相同，不同平台的api被封装在了sql/resourcegroups/platform文件夹下，供上层调用，代码层次图如下。
+不同的平台对于CPU优先级配置的API不尽相同，不同平台的api被封装在了sql/resourcegroups/platform文件夹下，供上层调用，代码层次图如下：
 ```
 sql/resourcegroups/
 |-- platform
@@ -281,9 +281,7 @@ set_vcpu_vector
 apply_control
 ```
 ## 2.4 PFS组件
-关于PFS组件的详细介绍请参考：[WL8881](https://dev.mysql.com/worklog/task/?id=8881)
-
-Performance Schema提供了两种service类型供资源组使用：pfs_resource_group和pfs_notification。下面分别展开介绍：
+关于PFS组件的详细介绍请参考：[WL8881](https://dev.mysql.com/worklog/task/?id=8881)。Performance Schema提供了两种service类型供资源组使用：pfs_resource_group和pfs_notification。
 
 pfs_resource_group用于将给定的线程分配到资源组中、以及获取thread的system attributes。其包括四个动作：
 ```
