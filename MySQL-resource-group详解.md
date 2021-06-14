@@ -337,7 +337,7 @@ int register_notification(PSI_notification *callbacks, bool with_ref_count);
 int unregister_notification(int handle);
 ```
 
-### 2.5 持久化组件
+## 2.5 持久化组件
 资源组的持久化组件被封装在了dd（数据字典）命名空间中。dd提供了以下几个用于持久化资源组配置的API：
 ```
 // 检查给定的资源组名是否存在于数据字典中
