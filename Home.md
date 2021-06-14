@@ -16,5 +16,5 @@
 
 ## 3 server层
 * 数据字典
-* resource group实现
+* [MySQL resource group详解](https://github.com/saviochen/mysql_docs/wiki/MySQL-resource-group%E8%AF%A6%E8%A7%A3)
 * Percona线程池介绍
