@@ -108,10 +108,10 @@ innodb的逻辑管理管理单位是段（segment 或称 inode）。为节省空
 
 segment内部为了管理起这些分配来的extent。也有三个extent链表：FSEG_FREE、FSEG_NOT_FULL、FSEG_FULL。也分别对应extent完全未被使用，部分被使用，完全被使用的Xdes entry。这三个链表的地址被记录在inode entry中。INode entry的具体结构如下表所示：
 
-|Macro|	bits|	Desc|
+|Macro|	bytes|	Desc|
 |-|-|-|
 |FSEG_ID	|8|	该inode归属的Segment ID，若值为0表示该slot未被使用|
-|FSEG_NOT_FULL_N_USED|	8|	FSEG_NOT_FULL链表上被使用的Page数量|
+|FSEG_NOT_FULL_N_USED|	4|	FSEG_NOT_FULL链表上被使用的Page数量|
 |FSEG_FREE|	16	|完全没有被使用并分配给该Segment的extent链表|
 |FSEG_NOT_FULL|	16|	至少有一个page分配给当前Segment的extent链表，全部用完时，转移到FSEG_FULL上，全部释放时，则归还给当前表空间FSP_FREE链表|
 |FSEG_FULL	|16	|分配给当前segment且Page完全使用完的extent链表|
