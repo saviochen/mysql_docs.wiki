@@ -4,8 +4,7 @@
 * InnoDB页面结构
 * InnoDB行记录格式
 * [Buffer Pool详解](https://github.com/saviochen/mysql_docs/wiki/Buffer-Pool%E8%AF%A6%E8%A7%A3)
-* Mini transaction与redo日志
-* Redo日志落盘与check point
+* [InnoDB页面持久化](https://github.com/saviochen/mysql_docs/wiki/InnoDB%E9%A1%B5%E9%9D%A2%E6%8C%81%E4%B9%85%E5%8C%96)
 * Crash recovery过程
 * Mvcc、undo和purge
 * InnoDB锁系统
