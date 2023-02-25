@@ -3,7 +3,7 @@
 * [innodb物理文件结构](https://github.com/saviochen/mysql_docs/wiki/innodb%E6%96%87%E4%BB%B6%E7%BB%93%E6%9E%84%E8%A7%A3%E6%9E%90)
 * innodb页面结构
 * innodb行记录格式
-* bufferpool实现
+* [buffer_pool详解](https://github.com/saviochen/mysql_docs/wiki/Buffer-Pool%E8%AF%A6%E8%A7%A3)
 * mini transaction与redo日志
 * redo日志落盘与check point
 * crash recovery过程
