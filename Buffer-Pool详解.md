@@ -379,4 +379,4 @@ buf_LRU_free_page有一个参数配置是否释放解压页的原压缩数据。
 将压缩页的bpage从LRU中删除，重新分配block，把bpage中的内容拷贝到block->page中，把dpage （block->page）插入bpage的位置。
 
 # 4. 总结
-本文从物理结构和逻辑结构介绍了InnoDB Buffer Pool的实现，并介绍了官方为加速Buffer Pool读写而引入的Buffer Pool预热、Change Buffer、Adaptive hash index等三个优化的原理与实现。希望本文能帮助读者更好地理解InnoDB Buffer Pool。
+本文第一部分从物理结构和逻辑结构介绍了InnoDB Buffer Pool的实现。第二部分介绍了官方为加速Buffer Pool读写而引入的Buffer Pool预热、Change Buffer、Adaptive hash index等三个优化的原理与实现。第三部分介绍了Buffer Pool页面读写的核心函数实现。希望本文能帮助读者更好地理解InnoDB Buffer Pool。
