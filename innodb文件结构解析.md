@@ -1,4 +1,3 @@
-# innodb 物理文件解析
 ## 1 综述
 innodb的物理文件包括系统表空间文件ibdata，用户表空间文件ibd，日志文件ib_logfile，临时表空间文件ibtmp，undo独立表空间等。
 
