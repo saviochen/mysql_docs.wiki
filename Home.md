@@ -10,7 +10,7 @@
 * InnoDB锁系统
 
 ## 2 复制
-* Binlog格式介绍
+* [Binlog event介绍](https://github.com/saviochen/mysql_docs/wiki/Binlog-event%E4%BB%8B%E7%BB%8D)
 * 基于binlog的复制介绍
 * Mgr介绍
 
