@@ -12,7 +12,7 @@
 ## 2 复制
 * [Binlog event介绍](https://github.com/saviochen/mysql_docs/wiki/Binlog-event%E4%BB%8B%E7%BB%8D)
 * [MySQL并行复制](https://github.com/saviochen/mysql_docs/wiki/MySQL%E5%B9%B6%E8%A1%8C%E5%A4%8D%E5%88%B6)
-* 基于binlog的复制介绍
+* [MySQL两阶段提交](https://github.com/saviochen/mysql_docs/wiki/MySQL%E5%88%86%E5%B8%83%E5%BC%8F%E4%BA%8B%E5%8A%A1XA%E4%B8%A4%E9%98%B6%E6%AE%B5%E6%8F%90%E4%BA%A4)
 * Mgr介绍
 
 ## 3 Server层
