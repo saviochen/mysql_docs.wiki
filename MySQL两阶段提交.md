@@ -18,12 +18,9 @@ MySQL 存在两个日志系统：server 层的 binlog 日志和 storage 层的�
 
 ## 2.1 内部XA事务两阶段提交过程
 MySQL采用了如下的过程实现内部XA的两阶段提交：
-1. prepare阶段：innodb将回滚段设置为prepare状态，将redo log写入并发刷盘
+1. prepare阶段：innodb将回滚段设置为prepare状态，将redo log写入并发刷盘。当写完redolog并将它标记为prepare状态时，并且会在redolog中记录一个XID，它全局唯一的标识着这个事务。
 2. commit阶段：binlog写入文件，binlog刷盘，innodb commit。
-两阶段提交保证了事务在多个引擎和binlog之间的原子性，以binlog写入成功为事务提交的标志，而binlog的commit标志不是事务成功与否的标志。在崩溃恢复中，是以binlog中的xid和innodb层的xid进行比较，xid在binlog中存在则提交，不存在则回滚。具体如下：
-1. 在prepare阶段崩溃，即已经写入redo log，在写binlog之前崩溃，则会回滚
-2. 在commit阶段，当没有成功写入binlog时崩溃，则会回滚
+两阶段提交保证了事务在多个引擎和binlog之间的原子性，以binlog写入成功为事务提交的标志，而binlog的commit标志不是事务成功与否的标志。在崩溃恢复中，是以binlog中的xid和redo的xid进行比较，xid在binlog中存在则提交，不存在则回滚。具体如下：
+1. 在prepare阶段崩溃，即已经写入redo log，在写binlog之前崩溃，则会回滚。
+2. 在commit阶段，当没有成功写入binlog时崩溃，则会回滚。
 3. 如果已经写入binlog，在写入innodb commit标志时崩溃，则重新写入commit标志，完成提交。
-
-## 2.2 InnoDB层的xid
-InnoDB层的XID是如何获取的呢？ 当Innodb的参数innodb_support_xa打开时，在执行事务的第一条SQL时，就会去注册XA，根据第一条SQL的query id拼凑XID数据，然后存储在事务对象中。参考函数trans_register_ha。当事务commit时，需要将事务状态设置为COMMIT状态，这里同样通过Undo来实现的。
