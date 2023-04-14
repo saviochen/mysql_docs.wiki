@@ -16,5 +16,6 @@
 * [MySQL并行复制](https://github.com/saviochen/mysql_docs/wiki/MySQL%E5%B9%B6%E8%A1%8C%E5%A4%8D%E5%88%B6)
 
 ## 3 Server层
+* [数据字典](https://github.com/saviochen/mysql_docs/wiki/%E6%95%B0%E6%8D%AE%E5%AD%97%E5%85%B8)
 * [MySQL resource group详解](https://github.com/saviochen/mysql_docs/wiki/MySQL-resource-group%E8%AF%A6%E8%A7%A3)
 * [Percona线程池介绍](https://github.com/saviochen/mysql_docs/wiki/Percona%E7%BA%BF%E7%A8%8B%E6%B1%A0%E4%BB%8B%E7%BB%8D)
