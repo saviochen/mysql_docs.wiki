@@ -3,7 +3,6 @@ master将数据修改记录在binlog文件中，slave通过change master to命�
 
 <img width="502" alt="image" src="https://user-images.githubusercontent.com/42511180/231799319-e9456a1e-384e-4f33-97b9-e4673b96ea11.png">
 
-
 从架构图中可以看到，最早的主从复制架构中，slave只有一个sql线程负责重放relay log，也就是master库上所有的并发操作在slave上都只有一个线程执行，slave的relay log回放速度很容易在主库压力大时称为瓶颈，导致主从复制延迟。
 
 ## 2 Schema并行
@@ -14,7 +13,7 @@ MySQL官方在5.6中引入了一个比较简单并行复制方案，如果事务
 
 5.6 中引入Group Commit技术，这是为了解决事务提交的时候需要fsync导致并发性不够而引入的。简单来说，就是由于事务提交时必须将Binlog写入到磁盘上而调用fsync，这是一个代价比较高的操作，事务并发提交的情况下，每个事务各自获取日志锁并进行fsync会导致事务实际上以串行的方式写入Binlog文件，这样就大大降低了事务提交的并发程度。5.6中采用的Group Commit技术将事务的提交阶段分成了 Flush, Sync, Commit 三个阶段，每个阶段维护一个队列，并且由该队列中第一个线程负责执行该步骤，这样实际上就达到了一次可以将一批事务的Binlog fsync到磁盘的目的，这样的一批同时提交的事务称为同一个Group的事务。Group Commit 虽然是属于并行提交的技术，但是却意外的解决了从机上事务并行回放的一个难题：既如何判断哪些事务可以并行回放。如果一批事务是同时Commit的，那么这些事务必然不会互斥的持有锁，也不会有执行上的相互依赖，因此这些事务必然可以并行的回放。 
 
-因此MySQL 5.7 中引入了新的并行回放类型， 由参数 slave_parallel_type决定，默认值DATABASE将会采用5.6版本中的SCHEMA级别的并行回放，设置为 LOGICAL_LOCK 则会采用基于GroupCommit的并行回放，同一个Group内的事务将会在Slave上并行回放。为了标记事务所属的组，MySQL 5.7 版本在产生 Binlog 日志时会有两个特殊的值记录在Binlog Event中， last_committed 和 sequence_number , 其中 last_committed 指的是该事务提交时，上一个事务提交的编号，sequence_number 是事务提交的序列号，在一个Binlog文件内单调递增。如果两个事务的 last_committed 值一致，这两个事务就是在一个组内提交的。
+因此MySQL 5.7 中引入了新的并行回放类型， 由参数 slave_parallel_type决定，默认值`DATABASE`将会采用5.6版本中的SCHEMA级别的并行回放，设置为`LOGICAL_LOCK`则会采用基于GroupCommit的并行回放，同一个Group内的事务将会在Slave上并行回放。为了标记事务所属的组，MySQL 5.7 版本在产生 Binlog 日志时会有两个特殊的值记录在Binlog Event中， last_committed和sequence_number, 其中 last_committed 指的是该事务提交时，上一个事务提交的编号，sequence_number是事务提交的序列号，在一个Binlog文件内单调递增。如果两个事务的 last_committed 值一致，这两个事务就是在一个组内提交的。
 
 ## 4 Writeset并行
 在5.7中基于逻辑时钟 Logical_Clock 的并行复制任然有不尽人意的地方，必须是在主上并行提交的事务才能在从上并行回放，如果主上并发压力不大，那么就无法享受到并行复制带来的好处。5.7 中引入了binlog_group_commit_sync_delay 和 binlog_group_commit_sync_no_delay_count 两个参数，通过让Binlog在执行 fsync 前等待一小会来提高Master上组提交的比率。但是无论如何，从上并行回放的速度还是取决于主上并行提交的情况。
