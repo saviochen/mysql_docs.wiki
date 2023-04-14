@@ -1,7 +1,9 @@
 ## 1 综述
-binlog是由event组成，event是binlog的最小组成单元。binlog文件头部固定以4个字节开头，这四个字节称为BINLOG_MAGIC(fe 62 69 6e)，每个binlog文件以一个Format_desc类型的event开始。每个binlog文件以一个Rotate类型的event结束（但也有特殊情况，当数据库出现宕机的情况，重新启动数据库会生成一个新的binlog文件，但是宕机之前的最新binlog文件中，不是以ROTATE_EVENT结束的）。在FORMAT_DESCRIPTION_EVENT和ROTATE_EVENT之间是各种不同event，每个event代表Master上不同的操作。
+binlog文件头部固定以4个字节开头，这四个字节称为BINLOG_MAGIC(fe 62 69 6e)。binlog是由event组成，event是binlog的最小组成单元，每个binlog文件以一个Format_desc类型的event开始，以一个Rotate类型的event结束（但也有特殊情况，当数据库出现宕机的情况，重新启动数据库会生成一个新的binlog文件，但是宕机之前的最新binlog文件中，不是以ROTATE_EVENT结束的）。在FORMAT_DESCRIPTION_EVENT和ROTATE_EVENT之间是各种不同event，每个event代表Master上不同的操作。
 
-## 2 binlog event举例
+binlog的内容可以使用mysqlbinlog工具解析，也可以使用`SHOW MASTER LOGS`查看。
+
+## 2 binlog event类型
 *  ROTATE_EVENT：当MySQL切换至新的binlog文件的时候，MySQL会在旧的binlog文件中写入一个ROTATE_EVENT，表示新的binlog文件的文件名，以及第一个偏移地址。当在数据库中执行FLUSH LOGS语句或者binlog文件的大小超过max_binlog_size就会切换新的binlog文件。
 *  TABLE_MAP_EVENT：TABLE_MAP_EVENT只有在binlog文件是以ROW格式记录的时候，才会使用。binlog中记录的每个更改的记录之前都会有一个对应要操作的表的TABLE_MAP_EVENT。TABLE_MAP_EVENT中记录了表的定义（包括database name, table name，column_count，column_type，metadata（varchar最长长度），null_bits等，校验码等），并且会将这个表的定义对应于一个数字，称为table_id。设计TABLE_MAP_EVENT类型event的目的是为了当主库和从库之间有不同的表定义的时候，复制仍能进行。如果一个事务中操作了多个表，多行记录，在binlog中会将对多行记录的操作event进行分组，每组行记录操作event前面会出现对应表的TABLE_MAP_EVENT。
 *  QUERY_EVENT：记录更新操作的语句。
@@ -16,7 +18,7 @@ binlog是由event组成，event是binlog的最小组成单元。binlog文件头�
 *  Anonymous_gtid_log_event：MySQL在binlog中记录每一个匿名事务之前会记录一个Anonymous_gtid_log_event表示接下来的事务是一个匿名事务。
 
 ## 3 binlog event格式
-v4版本的event主要由event header部分和post-header以及variable part部分组成。
+从MySQL5.0版本开始，binlog采用的是v4版本，v4版本的event主要由event header部分和post-header以及variable part部分组成。
 *  event header是每个event都会有的部分，并且每个event header的格式是相同的，固定为19个字节长度，在event header 中记录了event_length、type_code等信息，可以表示event的长度，event的类型，下一个event的偏移位置等信息，都可以再event header中获取到。
 *  extra_headers指定了除公共头部外的内容，但是目前版本的binlog格式中，这一部分不存在的
 *  fixed_part部分在某些文章中也被称做post-header,每个类型的event之间的post-header部分是不相同的，但是同一类型的event占用的post-header字节数是一样的。
