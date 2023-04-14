@@ -25,5 +25,5 @@ MySQL采用了如下的过程实现内部XA的两阶段提交：
 2. 在commit阶段，当没有成功写入binlog时崩溃，则会回滚
 3. 如果已经写入binlog，在写入innodb commit标志时崩溃，则重新写入commit标志，完成提交。
 
-## 2.2 innodb层xid
+## 2.2 InnoDB层的xid
 InnoDB层的XID是如何获取的呢？ 当Innodb的参数innodb_support_xa打开时，在执行事务的第一条SQL时，就会去注册XA，根据第一条SQL的query id拼凑XID数据，然后存储在事务对象中。参考函数trans_register_ha。当事务commit时，需要将事务状态设置为COMMIT状态，这里同样通过Undo来实现的。
