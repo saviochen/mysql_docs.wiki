@@ -56,7 +56,7 @@ innodb 的每个数据文件都归属于一个表空间（tablespace），不同
 
 所有XDES entry都统一放在extent描述页中，一个extent描述页至多存放256个XDES entry，用于管理其随后物理相邻的256个extent（256*64 = 16384 page），如下图所示所示：
 
-<img src=https://upload-images.jianshu.io/upload_images/5853159-e0c5642760a361d6.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240 width=45% />
+<img src=https://upload-images.jianshu.io/upload_images/5853159-e0c5642760a361d6.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240 width=55% />
 
 
 
