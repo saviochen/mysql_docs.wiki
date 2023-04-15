@@ -56,8 +56,8 @@ innodb 的每个数据文件都归属于一个表空间（tablespace），不同
 
 所有XDES entry都统一放在extent描述页中，一个extent描述页至多存放256个XDES entry，用于管理其随后物理相邻的256个extent（256*64 = 16384 page），如下图所示所示：
 
+<img src=https://upload-images.jianshu.io/upload_images/5853159-e0c5642760a361d6.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240 width=45% />
 
-![表空间物理结构](https://upload-images.jianshu.io/upload_images/5853159-e0c5642760a361d6.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240)
 
 
 
@@ -129,8 +129,8 @@ ibd文件中真正构建起用户数据的结构是BTREE。表中的每一个索
 
 当对一个表进行增删改查的操作时，我们首先需要从ibdata的第8页FSP_DICT_HDR_PAGE_NO中load改表的元数据信息，从SYS_INDEXES表中获取该表各索引对应的root page no，进而通过root page对这个表的用户数据btree进行操作。表空间的逻辑结构如下图所示：
 
-![表空间逻辑结构](https://upload-images.jianshu.io/upload_images/5853159-7cc3a3808bd273ab.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240)
-
+![表空间逻辑结构]()
+<img src=https://upload-images.jianshu.io/upload_images/5853159-7cc3a3808bd273ab.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240 width=60% />
 
 ### 3.3 索引页数据
 索引最基本的页类型为FIL_PAGE_INDEX，其结构如下表所示。Index Header中记录了page所在Btree层次，所属index ID，page directory槽数等与页面相关的信息。Fseg Header中记录了该index的leaf-segment和non-leaf segment的inode entry，system records包括infimum和supremum，分别代表该页最小、最大记录虚拟记录。page directory是页内记录的索引。Btree只能检索到记录所在的page，page内的检索需要使用到通过page directory构建起的二分查找。
