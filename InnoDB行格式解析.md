@@ -116,3 +116,6 @@ Compact是一种紧凑类型的存储格式，与`Dynamic`类型的存储格式�
 `Compressed`类型与`Dynamic`类型拥有相同的存储特性和功能，不同之处在于使用压缩算法对页面进行压缩，包括溢出页。优点在于可以节约存储空间，但是在查找数据时需要先解压才行，会消耗更多的CPU资源。
 
 `Compressed`行格式必须在建表时指定，而且需要同时指定KEY_BLOCK_SIZE。KEY_BLOCK_SIZE会控制压缩后页面的大小，指定的大小必须小于当前默认数据页的大小。如果没有指定KEY_BLOCK_SIZE，则会自动设置为默认数据页大小的一半。如果要使通用表空间包含压缩表，必须指定FILE_BLOCK_SIZE选项，如果小于当前默认数据页的大小，会自动设置为`Compressed`格式。其中FILE_BLOCK_SIZE的单位为Byte，KEY_BLOCK_SIZE的单位为KB。
+
+## 5 总结
+本文主要介绍了InnoDB Dynamic行格式的结构，并对比了Redundant、Compact、Compressed三种行格式的特点。
