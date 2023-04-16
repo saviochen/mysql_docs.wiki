@@ -70,8 +70,9 @@ InnoDB的用户表数据存储于FIL_PAGE_INDEX（通常称为索引页）类型
 
 #### 3.1 Record
 为了更好地理解Page Header和Page Directory。先介绍InnoDB索引页中记录的排列方式。记录的格式可以按如下格式理解。
-变长字段长度	|NULL 标志位|	记录头信息|系统列| Field 1|	...	|Field N
+变长字段长度列表	|NULL 标志位|	记录头信息|系统列| Field 1|	...	|Field N
 --|--|--|--|--|--|--|
+
 其中记录头信息中包含了next_record、heap_no、delete_flag、n_owned等重要信息。下面依次介绍：
 * next_record：所有记录在页面中从前往后插入。假设id为primary key，id为1，3，2的三条记录依次插入同一页面，那么在页面中三条记录的排列顺序也为1，3，2。三条记录通过next_record属性相连，即id为1的记录的next_record指向id为2的记录，id为2的记录next_record指向id为3的记录。
 * heap_no：记录在页面中的物理编号，上述id为1，3，2的三条记录的heap_no依次为N，N+1，N+2。
