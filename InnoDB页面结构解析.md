@@ -46,7 +46,7 @@ FIL_PAGE_TYPE_ZLOB_FRAG|压缩 LOB 的片段页面
 
 <img width="515" alt="image" src="https://user-images.githubusercontent.com/42511180/232218408-cd6d50d7-95b0-4383-9249-98f56c94ce3c.png">
 
-#### 2.1 Fil Header
+### 2.1 Fil Header
 
 
 名称|大小|内容
@@ -60,7 +60,7 @@ FIL_PAGE_TYPE|2|页面的类型
 FIL_PAGE_FILE_FLUSH_LSN|8|两种作用：1）在系统表空间的第一个页中，记录MySQL关闭时checkpoint到的点，即刷入磁盘的页面LSN至少在该值之上；2）只在FIL_PAGE_COMPRESSED类型的数据页中被用于记录压缩信息
 FIL_PAGE_SPACE_ID|4|索引页所在的表空间的ID
 
-#### 2.2 Fil Trailer
+### 2.2 Fil Trailer
 文件尾的作用是校验文件是否损坏，在每个页面的结尾的8个字节中，分别存储了checksum和LSN的后四位，对应于Fil Header中FIL_PAGE_LSN的内容。
 
 ## 3 索引页结构
@@ -68,7 +68,7 @@ InnoDB的用户表数据存储于FIL_PAGE_INDEX（通常称为索引页）类型
 
 <img width="508" alt="image" src="https://user-images.githubusercontent.com/42511180/232218568-d6179d41-65dc-46d2-8b53-e76cfab920ac.png">
 
-#### 3.1 Record
+### 3.1 Record
 为了更好地理解Page Header和Page Directory。先介绍InnoDB索引页中记录的排列方式。记录的格式可以按如下格式理解。
 变长字段长度列表	|NULL 标志位|	记录头信息|系统列| Field 1|	...	|Field N
 --|--|--|--|--|--|--|
@@ -81,7 +81,7 @@ InnoDB的用户表数据存储于FIL_PAGE_INDEX（通常称为索引页）类型
 
 每个索引页为了方便对页内记录的访问，都添加了两条系统记录，它们没有变长字段列表和NULL值列表，只包含记录头信息和真实数据：infimum和supremum，分别代表虚拟的最小记录和虚拟最大记录。这两条记录固定在Page Header之后，分别是heap_no为0和heap_no为1的记录。从虚拟记录infimum开始一直通过next_record指针访问到虚拟记录supremum，可以按逻辑大小遍历页内的所有记录。
 
-#### 3.2 Page Directory
+### 3.2 Page Directory
 InnoDB B+树记录查询只能查询到数据页级别。假设一条记录的大小50字节，一个16384字节的页面可以存储300条记录左右，如果页内查询如果都通过next_record从infimum遍历到supremum，那么查询将非常低效。
 
 Page Directory如其名，作为数据目录，是用来加速页内记录查找的。其由一个个slot组成，每个slot由两个字节组成，每个Slot指向一条记录，Slot的值是记录在页面内的偏移。每个Slot管理4～8条记录。被指向的记录作为组长记录，管理位于其之前的4-8条记录。组长记录的n_owned为其管理的记录数量。
@@ -94,10 +94,10 @@ Page Directory如其名，作为数据目录，是用来加速页内记录查找
 
 在查找时首先数据目录上对Slot进行二分查找，定位到具体的slot后，然后在Slot内进行顺序查找。
 
-#### 3.3 Free Space
+### 3.3 Free Space
 这部分是介于用户记录和Page Directory之间的一块连续的未被使用的内存。用户记录从前往后增长，Page Directory从后往前增长。在空间足够时，会直接从这里分配内存，当空间不足时，会重新整理页面内的记录，将碎片空间进行合并，或者分裂页面，具体行为取决于InnoDB各场景下的具体策略。在将空间分配给记录后，会递增PAGE_N_RECS和PAGE_N_HEAP的值。
 
-#### 3.4 Page Header
+### 3.4 Page Header
 有了前三小节的介绍，下面对Page Header进行介绍。Page Header主要索引页内的统计信息，包含14部分，如下所示：
 名称 | 大小 | 含义
 -- | -- | --
