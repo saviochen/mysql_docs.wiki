@@ -242,3 +242,10 @@ InnoDB在Undo Log中保存了多份历史版本来实现MVCC，当某个历史�
 如5.2 Readview部分所述，InnoDB每一个写事务提交时都会被分配一个递增的编号trx_no作为事务的提交序号，并记录在Undo Log header中的TRX_UNDO_TRX_NO中。每个读事务会在自己的ReadView中记录自己开始的时候看到的最大的trx_no为m_low_limit_no。那么，如果一个事务的trx_no小于当前所有活跃的读事务Readview中的这个m_low_limit_no，说明这个事务在所有的读开始之前已经提交了，其修改的新版本是可见的， 因此不再需要通过Undo构建之前的版本，这个事务的Undo Log也就可以被清理了。
 
 Undo Log group按提交顺序挂在回滚段的History list中，History list是按照trx_no排序的。因此当purge线程执行purge操作时，总是取最老的Readview（如果当前没有Readview则现场生成一个）中的m_low_limit_no去与回滚段History list中最小的Undo Log的trx_no对比，如果Undo Log的trx_no小于 老的Readview的m_low_limit_no，则清除对应的Undo Log。
+
+## 8 参考文献
+1. http://mysql.taobao.org/monthly/2015/04/01/
+2. http://mysql.taobao.org/monthly/2021/10/01/
+3. https://relph1119.github.io/mysql-learning-notes/#/mysql/22-%E5%90%8E%E6%82%94%E4%BA%86%E6%80%8E%E4%B9%88%E5%8A%9E-undo%E6%97%A5%E5%BF%97%EF%BC%88%E4%B8%8A%EF%BC%89
+4. https://relph1119.github.io/mysql-learning-notes/#/mysql/23-%E5%90%8E%E6%82%94%E4%BA%86%E6%80%8E%E4%B9%88%E5%8A%9E-undo%E6%97%A5%E5%BF%97%EF%BC%88%E4%B8%8B%EF%BC%89
+5. https://relph1119.github.io/mysql-learning-notes/#/mysql/24-%E4%B8%80%E6%9D%A1%E8%AE%B0%E5%BD%95%E7%9A%84%E5%A4%9A%E5%B9%85%E9%9D%A2%E5%AD%94-%E4%BA%8B%E5%8A%A1%E7%9A%84%E9%9A%94%E7%A6%BB%E7%BA%A7%E5%88%AB%E4%B8%8EMVCC
