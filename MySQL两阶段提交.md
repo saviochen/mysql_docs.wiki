@@ -18,7 +18,7 @@ MySQL 存在两个日志系统：server 层的 binlog 日志和 storage 层的�
 
 ## 2.1 内部XA事务两阶段提交过程
 MySQL采用了如下的过程实现内部XA的两阶段提交：
-1. prepare阶段：innodb将回滚段设置为prepare状态，将redo log写入并发刷盘。当写完redolog并将它标记为prepare状态时，并且会在redolog中记录一个XID，它全局唯一的标识着这个事务。
+1. prepare阶段：innodb将回滚段设置为prepare状态，将redo log写入并发刷盘。当写完redo log并将它标记为prepare状态时，并且会在redo log中记录一个XID，它全局唯一的标识着这个事务。
 2. commit阶段：binlog写入文件，binlog刷盘，innodb commit。
 两阶段提交保证了事务在多个引擎和binlog之间的原子性，以binlog写入成功为事务提交的标志，而binlog的commit标志不是事务成功与否的标志。在崩溃恢复中，是以binlog中的xid和redo的xid进行比较，xid在binlog中存在则提交，不存在则回滚。具体如下：
 * 在prepare阶段崩溃，即已经写入redo log，在写binlog之前崩溃，则会回滚。
