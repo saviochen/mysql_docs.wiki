@@ -23,23 +23,28 @@ Prev Record offset|在Undo Log页面中这条记录结束的地址
 ### 2.2 Update Undo
 除了Insert Undo外的所有Undo Log都属于Update Undo。详细来说包含一下几类：
 
-#### 2.2.1 TRX_UNDO_DEL_MARK_REC
+ **2.2.1 TRX_UNDO_DEL_MARK_REC**
+
 DELETE一条记录可以分为三个阶段：
 * 第一阶段：仅仅将记录的记录头中的delete_flag修改为true，做标记删除。记录格式相关内容详见《[InnoDB行格式解析](https://github.com/saviochen/mysql_docs/wiki/InnoDB%E8%A1%8C%E6%A0%BC%E5%BC%8F%E8%A7%A3%E6%9E%90)》。TRX_UNDO_DEL_MARK_REC类型就是对记录delete mark删除的Undo Log类型。
 * 第二阶段：从记录被delete mark后，到此事务提交，再到其他事务也再也没有对这条记录的可见性需求前。这条delete mark的记录服务于MVCC。
 * 第三阶段：当这条记录不再被任何事务需要时，其将被Purge线程彻底删除，也就是把记录加入每个索引页面的可重用PAGE_FREE链表，将此被删除记录作为PAGE_FREE头部；修改相应页面的用户记录数量PAGE_N_RECS；修改可回收的空间总大小PAGE_GARBAGE等信息。页面结构相关内容详见《[InnoDB页面结构解析](https://github.com/saviochen/mysql_docs/wiki/InnoDB%E9%A1%B5%E9%9D%A2%E7%BB%93%E6%9E%84%E8%A7%A3%E6%9E%90)》。上述第二阶段和第三阶段在本文后续章节还会有详细介绍。
 
-#### 2.2.2 TRX_UNDO_UPD_EXIST_REC
+**2.2.2 TRX_UNDO_UPD_EXIST_REC**
+
 记录的更新分三类：
 * 不更新主键，并且所有字段的长度不变化，那么更新将会在原地进行（in-place Update）。此类修改会记录TRX_UNDO_UPD_EXIST_REC类型的Undo Log。
 * 不更新主键，但部分字段占用当空间有所变化，不论空间是变小或者变大。此类记录更新分为两步：第一步：先彻底删除旧记录。对旧记录的删除和purge操作一样是彻底删除，不是delete mark。第二步：插入更新后的新记录，新记录继承被彻底删除的旧记录的Undo Log（roll_ptr与旧记录相同）。对于此类更新可以理解为：为待更新记录在相同页面中寻找一个更合适的位置，由于旧记录的Undo Log被继承了，该记录的所有旧版本都能通过新插入的记录找到，所以可以放心地删除旧记录。此类更新虽然在页面上的修改比较复杂，但是仍然只会记录TRX_UNDO_UPD_EXIST_REC类型的Undo Log。
 * 更新主键。B+树的每个页面按照主键的大小逻辑排序。如果在原地更新记录，将可能导致页面乱序。因此此类更新的方式是先对旧记录进行delete mark，然后再插入新的记录。之所以这里不能彻底删除旧记录是因为，更新后的记录作为新记录插入，没有继承旧记录的Undo Log（roll_ptr指向Insert Undo），而旧记录在其他事物中可能有可见性需求，因此不能彻底删除旧记录，只能进行delete mark）。综上分析，此类更新会产生两条Undo Log：TRX_UNDO_DEL_MARK_REC + TRX_UNDO_INSERT_REC。
 
-#### 2.2.3 TRX_UNDO_UPD_DEL_REC：
+**2.2.3 TRX_UNDO_UPD_DEL_REC**
+
 TRX_UNDO_UPD_DEL_REC从名称上看是对delete mark的记录的修改。但delete mark的记录一旦提交，就只能被Purge线程彻底删除，不能被其他事务修改。因此，TRX_UNDO_UPD_DEL_REC产生于一种比较特殊的情况：当记录被delete mark之后，同一个事务再次插入一条主键与被刚被delete mark的记录相同的记录，并且新旧记录的各字段占用空间相同时，即可直接复用被delete mark的记录的空间，只需要修改被delete mark的记录的部分列即可。
 
 在一个事务中的TRX_UNDO_DEL_MARK_REC + TRX_UNDO_UPD_DEL_REC两个操作由于事务的原子性，要么都失败，要么都成功，因此二者合并在一起可以理解为是一次原地进行（in-place Update）。
-#### 2.2.4 Update Undo的格式
+
+**2.2.4 Update Undo的格式**
+
 TRX_UNDO_DEL_MARK_REC、TRX_UNDO_UPD_EXIST_REC、TRX_UNDO_UPD_DEL_REC三类Update Undo总体比较相似，都包括table id、info bits、old trx_id、old roll_ptr、索引各列值等信息。但由于TRX_UNDO_DEL_MARK_REC不需要记录更新列的旧值，它是三类中最简单的。
 
 下面以TRX_UNDO_UPD_EXIST_REC为例介绍Update Undo的格式：
@@ -90,7 +95,7 @@ TRX_RSEG_UNDO_SLOTS|1024个Undo Slot的集合，占4*1024字节。Undo Slot如�
 暂未使用|
 Fil_trailer|InnoDB页面的通用文件尾
 
-###3.2 Undo Slot
+### 3.2 Undo Slot
 每个Undo Slot都对应一个页类型为FIL_PAGE_UNDO_LOG的Undo page的链表，Undo page链表的页面的申请使用段（segment）来管理。FIL_PAGE_UNDO_LOG类型的页面的结构如下：
 名称|  含义
 --|--|
