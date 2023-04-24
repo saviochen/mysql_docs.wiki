@@ -240,9 +240,9 @@ InnoDB默认的页面大小是16K，文件系统IO的最小的单位是4K。假�
 
 ### 6.1 Double write的工作原理
 Redo log能将一个页面从完整的状态，变为另一个完整的状态，对于不完整状态的页面，redo log也束手无策。为了解决这个问题，InnoDB引入了两次写逻辑（Double wrie），其工作原理如下：
-1. 磁盘上的Double wrie的空间在实例初始化时已经划分好，其大小为2M，分为两个block，占连续的128页：page64 ~127划属第一个block，page 128 ~191划属第二个block。内存中的Double write buffer与磁盘上的空间对应，也占2M，分为两部分。
-2. 当一系列机制触发数Buffer pool刷脏时，并不直接写入磁盘数据文件中，而是先拷贝至内存中的Double write buffer中。
-3. 待第二步完成后，再将Double write buffer中的脏页数据写入实际的各个表空间文件(离散写)；(脏页数据固化后，即进行标记对应Double write数据可覆盖)
+1. 磁盘上的Double write的空间在实例初始化时已经在系统表空间ibdata中划分好，其大小为2M，分为两个block，占连续的128页：page64-127划属第一个block，page 128-191划属第二个block。内存中的Double write buffer与磁盘上的空间对应，也占2M，分为两部分。
+2. 当一系列机制触发数Buffer pool刷脏时，并不直接写入磁盘数据文件中，而是先拷贝至内存中的Double write buffer中，两个block交替使用，例如内存中block1在刷盘时，则向内存中block2拷贝页面。当内存block中的页面满了以后就将整个block持久化到系统表空间对应的区域。
+3. 待第二步完成后，再将Double write buffer中的脏页数据写入实际的各个表空间文件(离散写)，脏页数据固化后，即进行标记对应Double write数据可覆盖。
 
 <img src=https://upload-images.jianshu.io/upload_images/5853159-67a89842e9556f25.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240 width=45% />
 
