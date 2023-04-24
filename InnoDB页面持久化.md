@@ -142,6 +142,7 @@ mtr（mini-transaction）是数据变更的一个基本单位，例如在索引�
 崩溃恢复时，只有解析到完整的redo log group，才会将该redo log group应用到数据页面上。如果mtr的第一个redo log无MLOG_SINGLE_REC_FLAG标志，也无法找到其后续的MLOG_MULTI_REC_END日志，则说明redo log损坏了，此段日志将被抛弃。
 
 # 3. Redo log的生成与落盘
+## 3.1 Redo log的写入
 前文已提及mtr的作用，现介绍mtr在内存中运行过程。用户线程有修改页面的需求时需要开启mtr（mtr_start），mtr启动会将用户对页面的修改内容以redo log的方式记录在mtr->Impl->m_log中。当mtr提交时（mtr_commit），用户线程先申请代表redo log内容编号的log_t::sn（Sequence Number），sn是redo log掐头去尾后的内容部分，sn可以与lsn（Log Sequence Number）进行转化，计算出需要在redo log buffer中占据的空间大小。用户线程拷贝mtr->Impl->m_log中的日志中，等待日志刷盘，并将被修改的脏页按照oldest modification LSN的顺序插入到flush list中，如果脏页已经在flush list中的话则不重复插入，也不修改脏页的顺序。
 
 上述过程在5.7中的运行过程如图所示：
@@ -150,11 +151,11 @@ mtr（mini-transaction）是数据变更的一个基本单位，例如在索引�
 
 5.7以及更早的设计当中，使用log_sys_t::mutex确保mtr->Impl->m_log中的日志有序拷贝到redo log buffer中，使用log_sys_t::flush_order_mutex确保脏页能有序插入flush list。这样的设计其实已经使用了锁拆分的思想，mtr->Impl->m_log的日志拷贝和脏页插入flush list使用一把大锁是没有问题的，而拆分成两个锁，可以让脏页插入flush list的过程不影响mtr->Impl->m_log的日志拷贝到redo log buffer。即使如此，当大量的用户提交mtr时，上述模块仍然是性能瓶颈点。
 
-8.0优化了上述架构，实现了无锁化。简而言之，mtr在提交之前，用户线程已知晓其日志量，因此先更新全局的log_t::sn拿到mtr对应的sn区间，再通过sn到lsn的转化（log_translate_sn_to_lsn）以及lsn与redo log buffer的对应关系，计算出此mtr的日志在log buffer中位置。所有mtr都能通过上述方式并发计算出其mtr->Impl->m_log在redo log buffer中的对应位置，再并发拷贝。通过这种并发拷贝的方式，避免了维护redo log buffer拷贝顺序的log_sys_t::mutex。但由此而来的问题是不同mtr的拷贝速度不同，lsn大的mtr可能先完成redo log的拷贝，lsn小的mtr可能尚未拷贝完成，即redo log buffer中出现了空洞。
+8.0优化了上述架构，实现了无锁化。简而言之，mtr在提交之前，用户线程已知晓其日志量，因此先更新全局的log_t::sn拿到mtr对应的sn区间，再通过sn到lsn的转化（log_translate_sn_to_lsn）以及lsn与redo log buffer的对应关系，计算出此mtr的日志在log buffer中位置。所有mtr都能通过上述方式并发计算出其mtr->Impl->m_log在redo log buffer中的对应位置，再并发拷贝。通过这种并发拷贝的方式，避免了维护redo log buffer拷贝顺序的log_sys_t::mutex。但由此而来的问题是不同mtr的拷贝速度不同，lsn大的mtr可能先完成redo log的拷贝，lsn小的mtr可能尚未拷贝完成，即redo log buffer中出现了空洞。出现空洞的redo log buffer无法持久化到磁盘中，需要找到一个办法找出redo log buffer中不存在空洞的最大lsn。
 
 为了解决这个问题，innodb引入了一个新的数据结构link_buf，其为大小固定、元素类型为std::atomic的数组。innodb用于跟踪每个mtr的redo log拷贝情况的link_buf称为recent_written，每个mtr完成redo log拷贝后，会在start_len处记录拷贝的redo log长度。下面举例说明其用法：假设数组大小为10，初始化为[0 0 0 0 0 0 0 0 0 0]，有3个mtr并发写入redo log，申请到的lsn区间分别是mtr1: [0,4]、mtr2: [5,7]、mtr3：[8,9]。假设mtr3先完成redo log拷贝，则数组变为[0 0 0 0 0 0 0 0 2 0]。假设mtr2随后完成拷贝，则数组变为[0 0 0 0 0 3 0 0 2 0]。最后mtr1完成拷贝，数组变为了[5 0 0 0 0 3 0 0 2 0]。通过recent_written，innodb可以跟踪所有redo log的拷贝情况，找到已经完成连续拷贝的最大lsn。
 
-除了优化掉log_sys_t::mutex外，8.0同样优化掉了log_sys_t::flush_order_mutex。去除log_sys_t::flush_order_mutex后，innodb允许加入flush_list的脏页不再严格按照oldest modification LSN有序，而是允许一定程度的并发，因此可能出现oldest modification LSN大的脏页先加入flush_list，oldest modification LSN小的脏页后加入flush_list，并且在flush_list中的顺序也较靠后（flush_list存在一定程度的oldest modification LSN乱序）。而作为flush_list的设计思路出发，目的还是希望能追踪到哪些页面已经刷入磁盘，哪些页面等待刷入磁盘。所以需要一种方法能够追踪已经连续刷盘的最小oldest modification LSN脏页。解决的方案仍然是使用link_buf。用于跟踪flush_list脏页的link_buf称为recent_closed，大小为2M（INNODB_LOG_RECENT_CLOSED_SIZE_DEFAULT）其队尾recent_closed.m_tail代表此之前的lsn脏页都已经挂入flush_list。
+除了优化掉log_sys_t::mutex外，8.0同样优化掉了log_sys_t::flush_order_mutex。去除log_sys_t::flush_order_mutex后，innodb允许加入flush_list的脏页不再严格按照oldest modification LSN有序，而是允许一定程度的并发，因此可能出现oldest modification LSN大的脏页先加入flush_list，oldest modification LSN小的脏页后加入flush_list，并且在flush_list中的顺序也较靠后。为解决flush list的乱序问题，InnoDB引入了第二个link_buf称为recent_closed，大小为2M（INNODB_LOG_RECENT_CLOSED_SIZE_DEFAULT）。recent_closed用来追踪已经连续挂入flush list的lsn，其队尾recent_closed.m_tail代表此之前的lsn脏页都已经挂入flush_list。在recent_closed的帮助下，flush list的oldest modification LSN乱序仅存在于局部范围，即[recent_closed.m_tail, recent_closed.m_tail+2M)，recent_closed.m_tail不断推进，才能让flush list不断接受oldest modification LSN更大的页面。换言之，当前flush list最小的oldest modification LSN - 2M前的页面可以认为都已经刷入磁盘。关于recent_closed的更多使用详见下一章Checkpoint。
 
 参与redo log生成的线程比较多，包括：log_writer、log_closer、log_flusher、log_write_notifier、log_flush_notifier、用户线程等。每个线程的权责如下：
 
@@ -178,7 +179,7 @@ log_checkpointer被唤醒后，先推进recent_closed的尾部，再计算当前
 2. flush_list上取最前端页面的lsn - recent_closed大小（2M）。（value2）
 3. flushed_to_disk_lsn，它代表此之前lsn对应的redo log都已经刷到盘上。（value3）
 
-innodb取checkpoint lsn的方法是min(min(value1, value2), value3)。min(value1, value2)表示最大已经持久化到页面的lsn，此值用value4来表示的话，min(value4, value3)表示落盘的redo log文件内最大可以失效的值。value4比value3小较为常见，表示落盘日志lsn大于落盘页面lsn，最大checkpoint lsn只能选落盘页面lsn；value3比value4小比较不常见，表示通过io合并提前将尚未落盘的日志对应的页面已经刷盘（落盘的页面即包含旧修改也包含新修改，在落盘旧修改时将新修改合并落盘了），此时checkpoint lsn只能选择最大的落盘日志lsn。
+innodb取checkpoint lsn的方法是min(min(value1, value2), value3)。min(value1, value2)表示最大已经持久化到页面的lsn，此值用value4来表示的话，min(value4, value3)表示落盘的redo log文件内最大可以失效的值。落盘日志lsn大于落盘页面lsn较为常见（value4 <= value3），最大checkpoint lsn只能选落盘页面lsn；落盘页面lsn大于落盘日志lsn较不常见（value4 > value3），表示通过io合并提前将尚未落盘的日志对应的页面已经刷盘（落盘的页面即包含旧修改也包含新修改，在落盘旧修改时将新修改合并落盘了）。由于不是所有页面都能那么巧，顺利合并落盘，可能存在lsn处于value3和value4，但还有没有落盘的页面，此时checkpoint lsn只能选择最大的落盘日志lsn。
 
 并非每次log_checkpointer被唤醒后，都能顺利写入checkpoint，是否写checkpoint的原则如下（log_should_checkpoint）：
 1. 距离上次checkpoint时间是否已经超过1s，可以使用innodb_log_checkpoint_every配置，参数的单位是毫秒。
@@ -229,7 +230,7 @@ page cleaner协调线程每轮刷脏都会在Adaptive_flush::page_recommendation
 * innodb_idle_flush_pct：当innodb处于idle状态时可以使用该值来限制刷脏量。在空闲期间限制页面刷新有助于延长固态存储设备的使用寿命。
 
 ## 5.3. 刷脏优化
-关于刷脏功能，mysql官方团队已经做了比较完整。但是还是有一些值得优化的点，例如刷脏线程数的配置为read-only模式的，只能在启动时设置；刷脏线程的优先级可以适当调高等。txsql团队也针对这些优化点给出了解决方案：
+关于刷脏功能，mysql官方团队已经做了比较完整。但是还是有一些值得优化的点，例如刷脏线程数的配置为read-only模式的，只能在启动时设置；刷脏线程的优先级可以适当调高等。可能的优化方案如下：
 * 刷脏线程数动态设置：为每个page cleaner工作线程编号。在page cleaner协调线程的每轮循环中检查当前刷脏线程个数配置是否变化，如果新配置个数增加则创建编号为old_size到new_size的page cleaner工作线程；如果新配置的个数减少，则在协调线程中设置m_page_cleaner_ask_abort[i]为false，page cleaner工作线程在循环中监测到该信号后自动退出。在支持刷脏线程数动态设置后，仍需遵守最大个数不超过innodb_buffer_pool_instances的规定。
 * 刷脏线程的系统优先级配置：mysql-8.0支持了为刷脏线程提高优先级的功能，让刷脏线程在操作系统中优先得到调度。但官方的功能要求mysqld必须具备root权限，否则无法完成优先级设置。给所有实例开通root权限对云数据库厂商而言不是一个安全的解决方案，这相当于给黑客开了一道后门。txsql为解决此问题，额外支持通过用户不可见的特权参数设置一个具备root功能的工具。使用该工具，既能满足设置优先级必须具备root权限的要求，又能避免安全漏洞。
 
