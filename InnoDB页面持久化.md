@@ -135,6 +135,7 @@ crash recovery中一个重要步骤是确认space_id和数据文件路径的对�
 前文已经提到在log block header中LOG_BLOCK_FIRST_REC_GROUP用于标记该block内，mtr（mini-transaction）中第一条redo log的位置。redo log类型中同样有一种与mtr相关的类型MLOG_MULTI_REC_END。在介绍这些内容之前，先来了解mtr。
 
 mtr（mini-transaction）是数据变更的一个基本单位，例如在索引页面上插入一条记录时，该记录的前一条记录next_record指针需要修改，页头INDEX header中的Last Insert Position、Last Insert Position等信息需要修改、页面尾部的slot也需要修改。与此同时，二级索引也需要进行数据更新。如果记录插入导致了索B+树分裂，还需要初始化新的索引页面，移动索引记录。前述操作的修改要么全不做，要么全部完成，这是一个基本的动作单位，不允许出现中间状态。上述的所有动作合在一起称为mini-transaction（mtr），其产生的日志称为log group。由此可见，一个mtr由一道多条redo log组成，一个sql语句由一到多个mtr组成，一个事务由多一到多条sql操作组成，如下图所示：
+
 ![image](https://user-images.githubusercontent.com/42511180/221357426-2ebdf97a-b316-4887-ae98-2a338aed17f1.png)
 
 为了在crash recovery的时候标记哪些日志属于一个mtr，需要在一个mtr的最后添加一条MLOG_MULTI_REC_END日志，用以标记mtr的结束。如果多个mtr都只有一条redo log，每条redo log后都记录一条MLOG_MULTI_REC_END会非常浪费IO和存储资源。为了避免此情况发生，innodb会在一个字节大小的redo log type的最高bit上设置MLOG_SINGLE_REC_FLAG标记，来标识只有一条redo log的mtr。
@@ -147,7 +148,7 @@ mtr（mini-transaction）是数据变更的一个基本单位，例如在索引�
 
 上述过程在5.7中的运行过程如图所示：
 
-<img src=https://user-images.githubusercontent.com/42511180/221357459-c59b98ed-d14d-4dd5-9668-0f9df51ea363.png width=40% />
+<img src=https://user-images.githubusercontent.com/42511180/221357459-c59b98ed-d14d-4dd5-9668-0f9df51ea363.png width=50% />
 
 5.7以及更早的设计当中，使用log_sys_t::mutex确保mtr->Impl->m_log中的日志有序拷贝到redo log buffer中，使用log_sys_t::flush_order_mutex确保脏页能有序插入flush list。这样的设计其实已经使用了锁拆分的思想，mtr->Impl->m_log的日志拷贝和脏页插入flush list使用一把大锁是没有问题的，而拆分成两个锁，可以让脏页插入flush list的过程不影响mtr->Impl->m_log的日志拷贝到redo log buffer。即使如此，当大量的用户提交mtr时，上述模块仍然是性能瓶颈点。
 
