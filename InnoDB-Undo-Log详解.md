@@ -1,11 +1,11 @@
 ## 1. Undo Log的简介
-在InnoDB的设计中，Undo Log主要参与了两件重要的事：崩溃恢复（Crash recovery）和多版本并发控制（Multi-Version Concurrency Control, MVCC）。Undo Log记录了数据修改前的版本，Undo Log也像用户数据一样存储于表空间中，Undo Log也受redo Log提供的原子性保护。本文将从Undo Log的类型、Undo的存储、Undo Log的生成、Undo Log在崩溃恢复中的使用、Undo Log在多版本并发中的使用、Undo Log的清理等方面介绍Undo Log。
+在InnoDB的设计中，Undo Log主要参与了两件重要的事：崩溃恢复（Crash Recovery）和多版本并发控制（Multi-Version Concurrency Control, MVCC）。Undo Log记录了数据修改前的版本，Undo Log也像用户数据一样存储于表空间中，Undo Log也受redo Log提供的原子性保护。本文将从Undo Log的类型、Undo的存储、Undo Log的生成、Undo Log在崩溃恢复中的使用、Undo Log在多版本并发中的使用、Undo Log的清理等方面介绍Undo Log。
 
 ## 2. Undo Log的类型
 Undo Log的类型总体而言，分为两大类：Insert Undo和Update Undo。
 
 ### 2.1 Insert Undo
-Insert Undo是事务Insert记录时产生的Undo Log。Insert操作之所以要记录Undo，是方便在用户手动rollback或者事务运行中间系统崩溃，需要通过crash recovery删除记录时方便。严格来说，以某种方式标记新插入的记录，再通过全表扫描删除这些新插入，但也被回滚的记录也是可以的，但这样效率太低了。
+Insert Undo是事务Insert记录时产生的Undo Log。Insert操作之所以要记录Undo，是方便在用户手动rollback或者事务运行中间系统崩溃，需要通过Crash Recovery删除记录时方便。严格来说，以某种方式标记新插入的记录，再通过全表扫描删除这些新插入，但也被回滚的记录也是可以的，但这样效率太低了。
 
 Insert Undo大类下，只对应一种Insert格式：TRX_UNDO_INSERT_REC。格式如下：
 
@@ -18,7 +18,7 @@ Table id|Undo Log对应的表在数据字典中的id|
 主键各列<len，value>列表|记录了主键各列的长度，已经对应的value。例如如果主键只有一个int列，其值为10。那么此处是<4, 10>|
 Prev Record offset|在Undo Log页面中这条记录结束的地址
 
-需要注意的是：当插入一条记录到表中时，聚簇索引和二级索引都需要插入相应的信息。而Undo日志并不需要针对不同的页面记录两条，只需要在TRX_UNDO_INSERT_REC类型的Undo Log中记录完整的主键信息即可。在回滚或者crash recovery时需要彻底删除记录时，有了TRX_UNDO_INSERT_REC中完整的主键信息，即可删除聚簇索引和二级索引上的相应记录。从这个角度来说，Undo Log是逻辑日志，与作为对比的逻辑物理日志redo Log不同。redo Log的详细介绍见《[InnoDB页面持久化](https://github.com/saviochen/mysql_docs/wiki/InnoDB%E9%A1%B5%E9%9D%A2%E6%8C%81%E4%B9%85%E5%8C%96)》
+需要注意的是：当插入一条记录到表中时，聚簇索引和二级索引都需要插入相应的信息。而Undo日志并不需要针对不同的页面记录两条，只需要在TRX_UNDO_INSERT_REC类型的Undo Log中记录完整的主键信息即可。在回滚或者Crash Recovery时需要彻底删除记录时，有了TRX_UNDO_INSERT_REC中完整的主键信息，即可删除聚簇索引和二级索引上的相应记录。从这个角度来说，Undo Log是逻辑日志，与作为对比的逻辑物理日志redo Log不同。redo Log的详细介绍见《[InnoDB页面持久化](https://github.com/saviochen/mysql_docs/wiki/InnoDB%E9%A1%B5%E9%9D%A2%E6%8C%81%E4%B9%85%E5%8C%96)》
 
 ### 2.2 Update Undo
 除了Insert Undo外的所有Undo Log都属于Update Undo。详细来说包含一下几类：
@@ -32,9 +32,9 @@ DELETE一条记录可以分为三个阶段：
 
 **2.2.2 TRX_UNDO_UPD_EXIST_REC**
 
-记录的更新分三类：
+InnoDB记录的更新分三类，下面分别介绍每类更新产生的Undo Log类型：
 * 不更新主键，并且所有字段的长度不变化，那么更新将会在原地进行（in-place Update）。此类修改会记录TRX_UNDO_UPD_EXIST_REC类型的Undo Log。
-* 不更新主键，但部分字段占用当空间有所变化，不论空间是变小或者变大。此类记录更新分为两步：第一步：先彻底删除旧记录。对旧记录的删除和purge操作一样是彻底删除，不是delete mark。第二步：插入更新后的新记录，新记录继承被彻底删除的旧记录的Undo Log（roll_ptr与旧记录相同）。对于此类更新可以理解为：为待更新记录在相同页面中寻找一个更合适的位置，由于旧记录的Undo Log被继承了，该记录的所有旧版本都能通过新插入的记录找到，所以可以放心地删除旧记录。此类更新虽然在页面上的修改比较复杂，但是仍然只会记录TRX_UNDO_UPD_EXIST_REC类型的Undo Log。
+* 不更新主键，但部分字段占用当空间有所变化，不论空间是变小或者变大。此类记录更新分为两步：第一步：先彻底删除旧记录。对旧记录的删除和Purge操作一样是彻底删除，不是delete mark。第二步：插入更新后的新记录，新记录继承被彻底删除的旧记录的Undo Log（roll_ptr与旧记录相同）。对于此类更新可以理解为：为待更新记录在相同页面中寻找一个更合适的位置，由于旧记录的Undo Log被继承了，该记录的所有旧版本都能通过新插入的记录找到，所以可以放心地删除旧记录。此类更新虽然在页面上的修改比较复杂，但是仍然只会记录TRX_UNDO_UPD_EXIST_REC类型的Undo Log。
 * 更新主键。B+树的每个页面按照主键的大小逻辑排序。如果在原地更新记录，将可能导致页面乱序。因此此类更新的方式是先对旧记录进行delete mark，然后再插入新的记录。之所以这里不能彻底删除旧记录是因为，更新后的记录作为新记录插入，没有继承旧记录的Undo Log（roll_ptr指向Insert Undo），而旧记录在其他事物中可能有可见性需求，因此不能彻底删除旧记录，只能进行delete mark）。综上分析，此类更新会产生两条Undo Log：TRX_UNDO_DEL_MARK_REC + TRX_UNDO_INSERT_REC。
 
 **2.2.3 TRX_UNDO_UPD_DEL_REC**
@@ -70,7 +70,7 @@ Prev Record offset|在Undo Log页面中这条记录结束的地址
 
 ## 3. Undo Log的存储
 ### 3.1 Rollback segment
-用户可以使用innodb_rollback_segments配置回滚段（Rollback segment）数量。InnoDB默认有128个回滚段，0号回滚段用于系统表，无论用户如何配置，都存在于系统表空间（ibdata）中。1-32号回滚段用于临时表空间，存储于ibtmp1中。33号-127号回滚段也用于普通表，用户可以通过innodb_Undo_tablespaces设置独立Undo表空间的数量，将33号-127号回滚段均匀地分布在Undo独立表空间中，将回滚段设置到独立的Undo表空间中的优势在于在Undo表空间中的文件大到一定程度时，可以将该Undo表空间截断（truncate）成一个小文件。而系统表空间存放了系统表等数据，其大小只能不断的增大，却不能截断。如果innodb_Undo_tablespaces是默认值0，那么33号-127号回滚段也将存在于系统表空间中。
+用户可以使用innodb_rollback_segments配置回滚段（Rollback segment）数量。InnoDB默认有128个回滚段，0号回滚段用于系统表，无论用户如何配置，都存在于系统表空间（ibdata）中。1-32号回滚段用于临时表空间，存储于ibtmp1中。33号-127号回滚段也用于普通表，用户可以通过innodb_undo_tablespaces设置独立Undo表空间的数量，将33号-127号回滚段均匀地分布在Undo独立表空间中，将回滚段设置到独立的Undo表空间中的优势在于在Undo表空间中的文件大到一定程度时，可以将该Undo表空间截断（truncate）成一个小文件。而系统表空间存放了系统表等数据，其大小只能不断的增大，却不能截断。如果innodb_undo_tablespaces是默认值0，那么33号-127号回滚段也将存在于系统表空间中。
 
 系统表空间的第六个页面（page no为5）的页面类型为FSP_TRX_SYS_PAGE_NO，记录了InnoDB重要的事务系统信息，包括持久化的最大事务ID，以及128个回滚段（代码中称为RSEG）的地址，double write位置等。记录于FSP_TRX_SYS_PAGE_NO的每个回滚段地址占8字节，格式为：
 space id|表空间ID
@@ -81,7 +81,7 @@ space id和page no各占4字节，二者指向的相应回滚段的管理页面�
 
 事务申请一个新的Undo Slot就需要创建一个新的段的内存结构，为了避免频繁创建和释放段，回滚段的内存结构trx_rseg_t额外引入了两个cache链表：Insert Undo cached链表和Update Undo cached链表，分别用于回收只使用了一个Undo page，并且Undo page使用的空间小于整个页面空间的3/4的Insert Undo Slot或者Update Undo Slot。需要注意的是：当Undo Slot从Insert Undo cached链表被复用时，新的事务可以把之前事务的写入的Undo Log覆盖掉，从头开始写入新事务的Undo Log。而Undo Slot从Update Undo cached链表被复用时，旧的事务的Undo Log还需要服务于MVCC，新的事务不能覆盖之前事务写入的Undo Log，只能从旧Undo Log之后写入新事务的Undo Log。
 
-如果Undo Slot不满足复用条件，Insert Undo Slot将被直接释放。记录了Update Undo Log的Undo Slot会被挂在本回滚段的History链表中（实际作为history链表的Node是Undo Log header中的TRX_UNDO_HISTORY_NODE属性，此内容将在3.3介绍），供MVCC使用。这些未被释放的Undo Slot将被purge线程彻底删除，关于Undo Log purge将在本文后续介绍。
+如果Undo Slot不满足复用条件，Insert Undo Slot将被直接释放。记录了Update Undo Log的Undo Slot会被挂在本回滚段的History链表中（实际作为History链表的Node是Undo Log header中的TRX_UNDO_HISTORY_NODE属性，此内容将在3.3介绍），供MVCC使用。这些未被释放的Undo Slot将被Purge线程彻底删除，关于Undo Log Purge将在本文后续介绍。
 
 接下来，详细了解Rollback segment header的结构：
 名称|  含义
@@ -132,7 +132,7 @@ TRX_UNDO_STATE可能的状态包括：
  * TRX_UNDO_ACTIVE：活跃状态。也就是一个活跃的事务正在往这个段里边写入Undo日志。
  * TRX_UNDO_CACHED：被缓存的状态。处在该状态的Undo页面链表等待着之后被其他事务复用。
  * TRX_UNDO_TO_FREE：对于Insert Undo链表来说，如果在它对应的事务提交之后，该链表不能被复用，本Undo Slot将被释放，那么就会处于这种状态。
- *  TRX_UNDO_TO_PURGE：对于Update Undo链表来说，如果在它对应的事务提交之后，该链表不能被复用，那么就会处于这种状态，服务于MVCC，等待被purge。
+ *  TRX_UNDO_TO_PURGE：对于Update Undo链表来说，如果在它对应的事务提交之后，该链表不能被复用，那么就会处于这种状态，服务于MVCC，等待被Purge。
  * TRX_UNDO_PREPARED：包含处于PREPARE阶段的事务产生的Undo日志，处于事务两阶段提交的过程中。
 
 如第一部分Undo Log简介中所述，Undo page也受redo Log提供的原子性保护。考虑到普通表的Undo page修改需要写redo Log，而临时表的Undo page修改不需要写redo Log。因此，InnoDB中普通表和临时表的记录改动时产生的Undo Log要分别记录。由于Insert操作和Update操作的Undo也是分开记录的，因此一个事务可能需要最多四个Undo page链表，分别记录临时表的Insert Undo page链表、临时表的Update Undo page链表、普通表的Insert Undo page链表、普通表的Update Undo page链表，因此可能最多要占据4个Undo Slot。
@@ -150,7 +150,7 @@ TRX_UNDO_DICT_TRANS|标记本组Undo Log是不是由DDL语句产生的
 TRX_UNDO_TABLE_ID|如果TRX_UNDO_DICT_TRANS为真，那么本属性表示DDL语句操作的表的Table Id
 TRX_UNDO_NEXT_LOG|下一组的Undo Log在页面中开始的偏移量
 TRX_UNDO_PREV_LOG|上一组的Undo Log在页面中开始的偏移量
-TRX_UNDO_HISTORY_NODE| List Node结构，作为history链表的节点。
+TRX_UNDO_HISTORY_NODE| List Node结构，作为History链表的节点。
 ### 3.4 Undo Log存储总结
 下面以一个事务执行的过程为契机，总结Undo Log的储存：
 
@@ -162,7 +162,7 @@ TRX_UNDO_HISTORY_NODE| List Node结构，作为history链表的节点。
 
 一个事务最多可能需要4个Undo Slot，分别记录临时表的Insert Undo page链表、临时表的Update Undo page链表、普通表的Insert Undo page链表、普通表的Update Undo page链表。获取Undo Slot后，事务以组为单位写入Undo Log，写完一个Undo page后，再从Undo Slot的段里申请一个新页面，然后把这个页面插入到Undo页面链表中，继续往这个新申请的Undo page中写Undo Log。
 
-事务提交以后，如果Undo Slot只有一个page，并且页面的使用空间不足3/4，则将Undo Slot挂在Insert Undo cached链表或者Update Undo cached链表中。Insert Undo Slot被复用后新的Insert Undo Log可以直接覆盖旧的Insert Undo Log，Update Undo Slot被复用后旧的Update Undo Log仍然需要服务于MVCC，新的Update Undo Log不能覆盖旧的Update Undo Log。如果Undo Slot不满足复用条件，那么Insert Undo Slot将被直接释放，而Update Undo Slot中的Undo Log header将按照trx_no的顺序挂在history list上，服务于MVCC。
+事务提交以后，如果Undo Slot只有一个page，并且页面的使用空间不足3/4，则将Undo Slot挂在Insert Undo cached链表或者Update Undo cached链表中。Insert Undo Slot被复用后新的Insert Undo Log可以直接覆盖旧的Insert Undo Log，Update Undo Slot被复用后旧的Update Undo Log仍然需要服务于MVCC，新的Update Undo Log不能覆盖旧的Update Undo Log。如果Undo Slot不满足复用条件，那么Insert Undo Slot将被直接释放，而Update Undo Slot中的Undo Log header将按照trx_no的顺序挂在History list上，服务于MVCC。
 
 ## 4. Undo Log在事务回滚的使用（Rollback）
 事务在运行过程中，用户可能会主动触发回滚。下面举一个简单的例子：
@@ -204,7 +204,7 @@ READ UNCOMMITTED隔离级别的事务能直接读取其他未提交的事务修�
 
 trx_id：事务id是一个不断递增的数字，当事务对某个表进行了增删改时，InnoDB就会为他分配一个独一无二的事务id。服务器在内存中会维护一个全局的事务id，每次为某个事务分配事务id后，就自增1。当这个变量是256的倍数时，该值就会持久化到系统表空间中page no为5的FSP_TRX_SYS_PAGE_NO页面中。当数据库重启时，会读取该持久化的事务id，并加上512，并继续分配事务ID。trx_id可以认为是为MVCC判断可见性服务的。
 
-trx_no：trx_id用自增数字标识了事务的开始顺序，trx_no则是用来标识事务提交顺序的。在一个事务提交时，会为这个事务生成一个名为事务no的值，该值用来表示事务提交的顺序，先提交的事务no值小，后提交的事务的事务no值大。事务提交时，会把事务no值填入Undo Log header的trx_Undo_trx_no中。trx_no可以理解为判断Undo Log能否purge服务的。关于trx_no的使用，将在Undo的清理中介绍。
+trx_no：trx_id用自增数字标识了事务的开始顺序，trx_no则是用来标识事务提交顺序的。在一个事务提交时，会为这个事务生成一个名为事务no的值，该值用来表示事务提交的顺序，先提交的事务no值小，后提交的事务的事务no值大。事务提交时，会把事务no值填入Undo Log header的trx_Undo_trx_no中。trx_no可以理解为判断Undo Log能否Purge服务的。关于trx_no的使用，将在Undo的清理中介绍。
 
 了解了trx_id和trx_no的含义后，下面来了解Readview的主要内容：
 名称| 含义
@@ -224,10 +224,10 @@ m_low_limit_no|此Readview创建时能看到的最大的trx_no
 
 如果某个版本的数据对当前事务不可见的话，那就顺着版本链找到下一个版本的数据，继续按照上面的步骤判断可见性，依此类推，直到版本链中的最后一个版本。如果最后一个版本也不可见的话，那么就意味着该条记录对该事务完全不可见，查询结果就不包含该记录。
 
-Read Committed隔离级别的事务由于能实时看到已提交事务的信息，所以它每次查询前都需要更新自己的Readview。而REPEATABLE READ隔离级别的事务要保证事务提交前数据是可重复读取的，所以只会在第一次执行查询语句时生成一个Readview，之后的查询就不会重复生成了。
+Read Committed隔离级别的事务由于能实时看到已提交事务的信息，所以它每次查询前都需要更新自己的Readview。而Repeatable read隔离级别的事务要保证事务提交前数据是可重复读取的，所以只会在第一次执行查询语句时生成一个Readview，之后的查询就不会重复生成了。
 
 
-## 6. Undo Log在崩溃恢复中的使用（Crash recovery）
+## 6. Undo Log在崩溃恢复中的使用（Crash Recovery）
 如第一部分Undo Log简介中所述，Undo Log也受redo Log提供的原子性保护。除了通用的一些MLOG_2BYTES、MLOG_4BYTES类型之外，Undo本身也有自己对应的redo Log类型：
 * MLOG_UNDO_INIT类型在Undo page初始化的时候记录
 * MLOG_UNDO_HDR_REUSE和MLOG_UNDO_HDR_CREATE：在分配Undo Log的时候，需要重用Undo Log header或需要创建新的Undo Log header的时候记录
@@ -246,7 +246,9 @@ InnoDB在Undo Log中保存了多份历史版本来实现MVCC，当某个历史�
 
 如5.2 Readview部分所述，InnoDB每一个写事务提交时都会被分配一个递增的编号trx_no作为事务的提交序号，并记录在Undo Log header中的TRX_UNDO_TRX_NO中。每个读事务会在自己的ReadView中记录自己开始的时候看到的最大的trx_no为m_low_limit_no。那么，如果一个事务的trx_no小于当前所有活跃的读事务Readview中的这个m_low_limit_no，说明这个事务在所有的读开始之前已经提交了，其修改的新版本是可见的， 因此不再需要通过Undo构建之前的版本，这个事务的Undo Log也就可以被清理了。
 
-Undo Log group按提交顺序挂在回滚段的History list中，History list是按照trx_no排序的。因此当purge线程执行purge操作时，总是取最老的Readview（如果当前没有Readview则现场生成一个）中的m_low_limit_no去与回滚段History list中最小的Undo Log的trx_no对比，如果Undo Log的trx_no小于 老的Readview的m_low_limit_no，则清除对应的Undo Log。
+Undo Log group按提交顺序挂在回滚段的History list中，History list是按照trx_no排序的。因此当Purge线程执行Purge操作时，总是取最老的Readview（如果当前没有Readview则现场生成一个）中的m_low_limit_no去与回滚段History list中最小的Undo Log的trx_no对比，如果Undo Log的trx_no小于 老的Readview的m_low_limit_no，则清除对应的Undo Log。
+
+最老的Readview决定了哪些undo log可以Purge。如果存在一个Repeatable read隔离级别的大事务久未提交，那么事务开启时的Readview将始终保留，Purge操作无法进行，系统的Undo Log不断增多，版本链不断加长，被标记delete mark后等待被彻底删除的记录也不断增加，系统的性能将受影响。
 
 ## 8 参考文献
 1. http://mysql.taobao.org/monthly/2015/04/01/
