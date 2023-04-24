@@ -7,7 +7,7 @@ redo log文件由多个物理文件组成，文件大小用innodb_log_buffer_siz
 redo log用LSN（log sequence number）标识。LSN是redo log的逻辑物理偏移，代表redo log在逻辑ib_logfile中的物理偏移量（仅为日志数据的物理偏移，不包括ib_logfile BLOCK中的系统信息）。循环写ib_logfile过程中，为了避免覆盖仍然有效的旧redo log，需要主动失效redo log。由于redo log归根结底是描述页面修改的日志，当redo log描述的所有脏页已经刷盘成功，对应的redo log即失效。主动将一部分redo log对应的脏页刷盘，使对应的redo log失效的行为称为checkpoint。innodb通过checkpoint机制能循环使用ib_logfile，不会覆盖仍然有效的旧redo log。
 
 ib_logfile以512B为单位划分成block，block分为系统block和记录redo log的log block，所有block最后4个字节记录用于校验block一致性的checksum。每个ib_logfile文件的前4个block为系统block，后续是存储redo log的log block。ib_logfile的宏观结构如下：
-<img src=https://user-images.githubusercontent.com/42511180/233878023-f9fdefc3-1ba4-428e-a6f8-9004d5769702.png width=85% />
+<img src=https://user-images.githubusercontent.com/42511180/233878023-f9fdefc3-1ba4-428e-a6f8-9004d5769702.png width=90% />
 
 上述iblogfiile的系统block的信息含义如下（详见log0log.h文件）：
 <br class="Apple-interchange-newline">
