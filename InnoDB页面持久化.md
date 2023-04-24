@@ -146,7 +146,7 @@ mtr（mini-transaction）是数据变更的一个基本单位，例如在索引�
 
 上述过程在5.7中的运行过程如图所示：
 
-![image](https://user-images.githubusercontent.com/42511180/221357459-c59b98ed-d14d-4dd5-9668-0f9df51ea363.png)
+<img src=https://user-images.githubusercontent.com/42511180/221357459-c59b98ed-d14d-4dd5-9668-0f9df51ea363.png width=40% />
 
 5.7以及更早的设计当中，使用log_sys_t::mutex确保mtr->Impl->m_log中的日志有序拷贝到redo log buffer中，使用log_sys_t::flush_order_mutex确保脏页能有序插入flush list。这样的设计其实已经使用了锁拆分的思想，mtr->Impl->m_log的日志拷贝和脏页插入flush list使用一把大锁是没有问题的，而拆分成两个锁，可以让脏页插入flush list的过程不影响mtr->Impl->m_log的日志拷贝到redo log buffer。即使如此，当大量的用户提交mtr时，上述模块仍然是性能瓶颈点。
 
