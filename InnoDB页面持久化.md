@@ -2,12 +2,12 @@
 
 # 1. Redo log文件结构
 redo log文件由多个物理文件组成，文件大小用innodb_log_buffer_size配置，文件个数用innodb_log_files_in_group配置，文件名依次为ib_logfile0，ib_logfile1，...，依此类推。ib_logfiileN在innodb引擎中被认为是逻辑前后相邻，首尾相连，即redo log在lblogfile N中从前往后写入，写到iblogfiileN最后再从iblogfiile0开始写，如下图所示：
-<img src=https://user-images.githubusercontent.com/42511180/221357098-e4dfa4b4-5cd1-486b-8e98-58daad6bfbc4.png width=50% />
+<img src=https://user-images.githubusercontent.com/42511180/221357098-e4dfa4b4-5cd1-486b-8e98-58daad6bfbc4.png width=60% />
 
 redo log用LSN（log sequence number）标识。LSN是redo log的逻辑物理偏移，代表redo log在逻辑ib_logfile中的物理偏移量（仅为日志数据的物理偏移，不包括ib_logfile BLOCK中的系统信息）。循环写ib_logfile过程中，为了避免覆盖仍然有效的旧redo log，需要主动失效redo log。由于redo log归根结底是描述页面修改的日志，当redo log描述的所有脏页已经刷盘成功，对应的redo log即失效。主动将一部分redo log对应的脏页刷盘，使对应的redo log失效的行为称为checkpoint。innodb通过checkpoint机制能循环使用ib_logfile，不会覆盖仍然有效的旧redo log。
 
 ib_logfile以512B为单位划分成block，block分为系统block和记录redo log的log block，所有block最后4个字节记录用于校验block一致性的checksum。每个ib_logfile文件的前4个block为系统block，后续是存储redo log的log block。ib_logfile的宏观结构如下：
-<img src=https://user-images.githubusercontent.com/42511180/233878023-f9fdefc3-1ba4-428e-a6f8-9004d5769702.png width=90% />
+<img src=https://user-images.githubusercontent.com/42511180/233878023-f9fdefc3-1ba4-428e-a6f8-9004d5769702.png width=95% />
 
 上述iblogfiile的系统block的信息含义如下（详见log0log.h文件）：
 <br class="Apple-interchange-newline">
@@ -242,7 +242,9 @@ Redo log能将一个页面从完整的状态，变为另一个完整的状态，
 1. 磁盘上的Double wrie的空间在实例初始化时已经划分好，其大小为2M，分为两个block，占连续的128页：page64 ~127划属第一个block，page 128 ~191划属第二个block。内存中的Double write buffer与磁盘上的空间对应，也占2M，分为两部分。
 2. 当一系列机制触发数Buffer pool刷脏时，并不直接写入磁盘数据文件中，而是先拷贝至内存中的Double write buffer中。
 3. 待第二步完成后，再将Double write buffer中的脏页数据写入实际的各个表空间文件(离散写)；(脏页数据固化后，即进行标记对应Double write数据可覆盖)
-![image.png](https://upload-images.jianshu.io/upload_images/5853159-67a89842e9556f25.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240)
+
+<img src=https://upload-images.jianshu.io/upload_images/5853159-67a89842e9556f25.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240 width=45% />
+
 
 虽然Double write虽然导致在刷脏时调用更多fsync操作，而硬盘的fsync性能是很慢的, 所以它会降低mysql的整体性能。但是Double write buffer写入磁盘共享表空间这个过程是连续存储，是顺序写，性能影响不太大(约占写的%10)，牺牲一点写性能来保证数据页的完整还是很有必要的。
 
