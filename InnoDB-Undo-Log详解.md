@@ -235,11 +235,11 @@ Read Committed隔离级别的事务由于能实时看到已提交事务的信息
 * MLOG_UNDO_ERASE_END：Undo Log跨Undo page时抹除最后一个不完整的Undo Record的操作
 
 
-在Redo Log应用完成后（Redo log应用过程详见《[InnoDB页面持久化](https://github.com/saviochen/mysql_docs/wiki/InnoDB%E9%A1%B5%E9%9D%A2%E6%8C%81%E4%B9%85%E5%8C%96)》），初始化完成数据词典子系统后，随即开始初始化事务子系统，而回滚段的初始化即在这一步完成。初始化回滚段时，会根据每个Undo Slot是否被使用、Undo Slot的状态、类型等信息来创建内存结构，并将Undo Slot插入回滚段内存结构trx_rseg_t中的Insert_Undo_list或者Update_Undo_list上。接着根据每个回滚段的Insert_Undo_list来恢复插入操作的事务，根据Update_Undo_list来恢复更新事务。如果既存在插入又存在更新，则只恢复一个事务对象。另外除了恢复事务对象外，还要恢复表锁及读写事务链表，从而恢复到崩溃之前的事务场景。
+在Redo Log应用完成后（Redo log应用过程详见《[InnoDB页面持久化](https://github.com/saviochen/mysql_docs/wiki/InnoDB%E9%A1%B5%E9%9D%A2%E6%8C%81%E4%B9%85%E5%8C%96)》），需要通过undo log回滚掉服务器崩溃时中间状态的事务。此步骤在事务子系统的初始化中完成：初始化回滚段时，会根据每个Undo Slot是否被使用、Undo Slot的状态、类型等信息来创建内存结构，并将Undo Slot插入回滚段内存结构trx_rseg_t中的Insert_Undo_list或者Update_Undo_list上。接着根据每个回滚段的Insert_Undo_list来恢复插入操作的事务，根据Update_Undo_list来恢复更新事务。如果既存在插入又存在更新，则只恢复一个事务对象。另外除了恢复事务对象外，还要恢复表锁及读写事务链表，从而恢复到崩溃之前的事务场景。
 
 当从Undo恢复崩溃前活跃的事务对象后，会去开启一个后台线程来做事务回滚和清理操作，对于处于TRX_UNDO_ACTIVE状态的事务直接回滚，对于既不TRX_UNDO_ACTIVE也非TRX_UNDO_PREPARED状态的事务，包括TRX_UNDO_CACHED、TRX_UNDO_TO_FREE和TRX_UNDO_TO_PURGE，直接则认为其是提交的，直接释放事务对象。完成这一步后，理论上事务链表上只存在PREPARE状态的事务。
 
-随后进入XA Recover阶段，MySQL使用内部XA，即通过BinLog和InnoDB做XA恢复。在初始化完成引擎后，Server层会开始扫描BinLog文件中记录的XID。由于BinLog rotate时都会保证前一个BinLog文件中的事务已经提交并且redo Log已经sync到磁盘，所以只需要扫描最后一个BinLog文件即可。比较BinLog文件中XID和InnoDB层的事务XID，如果如果XID已经存在于binLog中了，对应的事务需要提交；否则需要回滚事务。
+随后进入XA Recover阶段，MySQL使用内部XA，即通过Binlog和InnoDB做XA恢复。在初始化完成引擎后，Server层会开始扫描Binlog文件中记录的XID。由于Binlog rotate时都会保证前一个Binlog文件中的事务已经提交并且redo Log已经sync到磁盘，所以只需要扫描最后一个Binlog文件即可。比较Binlog文件中XID和InnoDB层的事务XID，如果如果XID已经存在于BinLog中了，对应的事务需要提交；否则需要回滚事务。
 
 ## 7. Undo的清理（Purge）
 InnoDB在Undo Log中保存了多份历史版本来实现MVCC，当某个历史版本已经确认不会被任何现有的和未来的事务看到的时候，就应该被清理掉。因此就需要有办法判断哪些Undo Log不会再被看到。
