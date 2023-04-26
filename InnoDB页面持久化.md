@@ -235,10 +235,10 @@ page cleaner协调线程每轮刷脏都会在Adaptive_flush::page_recommendation
 * 刷脏线程数动态设置：为每个page cleaner工作线程编号。在page cleaner协调线程的每轮循环中检查当前刷脏线程个数配置是否变化，如果新配置个数增加则创建编号为old_size到new_size的page cleaner工作线程；如果新配置的个数减少，则在协调线程中设置m_page_cleaner_ask_abort[i]为false，page cleaner工作线程在循环中监测到该信号后自动退出。在支持刷脏线程数动态设置后，仍需遵守最大个数不超过innodb_buffer_pool_instances的规定。
 * 刷脏线程的系统优先级配置：mysql-8.0支持了为刷脏线程提高优先级的功能，让刷脏线程在操作系统中优先得到调度。但官方的功能要求mysqld必须具备root权限，否则无法完成优先级设置。给所有实例开通root权限对云数据库厂商而言不是一个安全的解决方案，这相当于给黑客开了一道后门。txsql为解决此问题，额外支持通过用户不可见的特权参数设置一个具备root功能的工具。使用该工具，既能满足设置优先级必须具备root权限的要求，又能避免安全漏洞。
 
-## 6 Double write
+# 6 Double write
 InnoDB默认的页面大小是16K，文件系统IO的最小的单位是4K。假设内存中脏页写到磁盘的过程中，只写了4K就掉电了，那么磁盘中多这个数据页前4K是新的数据，后12K是旧的数据，这种情况称为部分写（Partial Write）。
 
-### 6.1 Double write的工作原理
+## 6.1 Double write的工作原理
 Redo log能将一个页面从完整的状态，变为另一个完整的状态，对于不完整状态的页面，redo log也束手无策。为了解决这个问题，InnoDB引入了两次写逻辑（Double wrie），其工作原理如下：
 1. 磁盘上的Double write的空间在实例初始化时已经在系统表空间ibdata中划分好，其大小为2M，分为两个block，占连续的128页：page64-127划属第一个block，page 128-191划属第二个block。内存中的Double write buffer与磁盘上的空间对应，也占2M，分为两部分。
 2. 当一系列机制触发数Buffer pool刷脏时，并不直接写入磁盘数据文件中，而是先拷贝至内存中的Double write buffer中，两个block交替使用，例如内存中block1在刷盘时，则向内存中block2拷贝页面。当内存block中的页面满了以后就将整个block持久化到系统表空间对应的区域。
@@ -249,32 +249,32 @@ Redo log能将一个页面从完整的状态，变为另一个完整的状态，
 
 虽然Double write虽然导致在刷脏时调用更多fsync操作，而硬盘的fsync性能是很慢的, 所以它会降低mysql的整体性能。但是Double write buffer写入磁盘共享表空间这个过程是连续存储，是顺序写，性能影响不太大(约占写的%10)，牺牲一点写性能来保证数据页的完整还是很有必要的。
 
-### 6.2 Double write的崩溃恢复
+## 6.2 Double write的崩溃恢复
 如果操作系统在将页写入磁盘的过程中发生崩溃，在恢复过程中发现页面Fil_header和Fil_trailer中前后checksum不一致，innodb存储引擎可以从共享表空间的Double write中找到该页的一个最近的副本，将其复制到表空间文件，再应用redo log，就完成了恢复过程。
 
 
-## 7 Crash recovery
+# 7 Crash recovery
 在服务器没有崩溃的情况下，redo log就像是累赘，不仅性能变差，也使得数据写入异常复杂。但等到服务器崩溃时，redo log的作用就显现出来了。
 
-### 7.1 确定恢复的起点
+## 7.1 确定恢复的起点
 checkpoint_lsn之前的页面修改都已经刷入磁盘，需要重新写入数据页面的是最后一次checkpoint之后的redo log对应的修改。在第一部分Redo log文件结构中已经提到，ib_logfile0的第2和第4个block记录了最后两次checkpoint的信息，包括LOG_CHECKPOINT_NO和LOG_CHECKPOINT_LSN等。只需比较LOG_CHECKPOINT_1和LOG_CHECKPOINT_2的大小，即可确定redo log的恢复起点。需要注意的是，8.0版本由于引入了recent_closed来加速页面刷盘，LOG_CHECKPOINT_LSN不再是准确值，需要减去减去recent_closed的大小2M。
 
-### 7.2 确定恢复的终点
+## 7.2 确定恢复的终点
 log block头部的12位系统信息中，LOG_BLOCK_HDR_DATA_LEN标记了写入此block的redo log数据量。对于被填满的log block来说，该值永远为512。如果该属性的值不为512，那么此为最后一个log block。
 
 如前文所述，redo log group对应一个mini-transaction，其中的日志要么全应用，要么全抛弃。因此找到最后一个log block后，需要判断最后一个mtr是否有MLOG_SINGLE_REC_FLAG标志，或者mtr最后是否有MLOG_MULTI_REC_END日志，如果没有则说明最后一个mtr不完整，其日志将被抛弃。崩溃恢复的重点是最后一个完整的redo log group。
 
-### 7.3 Redo log前滚
+## 7.3 Redo log前滚
 确定了崩溃恢复的redo log的起点和终点后，理论上只需要把所有redo log依次恢复到对应的页面上即可。但是逐条redo log应用的速度太慢，并且会因随机IO影响恢复效率，InnoDB在此阶段引入了哈希表：扫描redo log的起点和终点中间的redo log，根据redo log对应页面到的space id和page no计算散列值，把space id和page no相同的redo log放到哈希表的同一个槽里，如果有多个space id和page no都相同的redo log，那么它们之间使用链表连接起来，按照生成的先后顺序链接起来的。
 
 扫描完所有待恢复到redo log后，遍历哈希表，由于对同一个页面的redo log都放在了一个槽里，所以可以一次性将一个页面恢复完成，避免随机IO，加速崩溃恢复效率。在redo log应用前需要先判断页面FIl_header中FIL_PAGE_LSN中的值是否大于等于redo log 的lsn，是的话说明此redo log对应的修改已经在页面刷盘时通过合并IO的方式持久化到页面中了，此redo log应被抛弃，不能再次应用到页面上。
 
-### 7.4 Undo log回滚
+## 7.4 Undo log回滚
 在redo log完整前滚后，需要通过undo log回滚掉服务器崩溃时中间状态的事务。
 
 undo log回滚的大致步骤为：先扫描所有回滚段的undo slot，根据undo slot处于的active、prepared等状态恢复崩溃之前的事务场景。提交处于非active、prepared状态的事务，回滚处于active状态的事务，最后留下prepared状态的事务。随后进入XA Recover阶段，MySQL使用内部XA，即通过Binlog和InnoDB做XA恢复。在初始化完成引擎后，Server层会开始扫描Binlog文件中记录的XID。由于Binlog rotate时都会保证前一个Binlog文件中的事务已经提交并且redo Log已经sync到磁盘，所以只需要扫描最后一个Binlog文件即可。比较Binlog文件中XID和InnoDB层的事务XID，如果如果XID已经存在于Binlog中了，对应的事务需要提交；否则需要回滚事务。关于undo log的更多介绍详见《[InnoDB Undo Log详解](https://github.com/saviochen/mysql_docs/wiki/InnoDB-Undo-Log%E8%AF%A6%E8%A7%A3)》.
 
-## 8 参考文献
+# 8 参考文献
 1. https://dev.mysql.com/blog-archive/mysql-8-0-new-lock-free-scalable-wal-design/
 2. https://zhuanlan.zhihu.com/p/109417488
 3. https://www.cnblogs.com/geaozhang/p/7241744.html
