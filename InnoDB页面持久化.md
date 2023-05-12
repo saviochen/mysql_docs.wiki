@@ -1,7 +1,7 @@
 数据库有别于文件系统的特征之一为能实现崩溃恢复。为了实现这一特征，数据库引擎需要采用WAL（Write-ahead logging）的方式来持久化数据文件，即在数据文件落盘之前，先将描述数据变更的日志先落盘。当数据文件落盘时意外崩溃时，虽然数据文件没落盘成功，数据库能却还能使用提前落盘的日志重新将数据文件恢复成崩溃前的状态，不丢失数据。innodb同样也是使用WAL的方式来持久化数据文件。innodb存储数据变更的日志称为redo log。
 
 # 1. Redo log文件结构
-redo log文件由多个物理文件组成，文件大小用innodb_log_buffer_size配置，文件个数用innodb_log_files_in_group配置，文件名依次为ib_logfile0，ib_logfile1，...，依此类推。ib_logfiileN在innodb引擎中被认为是逻辑前后相邻，首尾相连，即redo log在lblogfile N中从前往后写入，写到iblogfiileN最后再从iblogfiile0开始写，如下图所示：
+redo log文件由多个物理文件组成，文件大小用innodb_log_buffer_size配置，文件个数用innodb_log_files_in_group配置，文件名依次为ib_logfile0，ib_logfile1，...，依此类推。ib_logfileN在innodb引擎中被认为是逻辑前后相邻，首尾相连，即redo log在ib_logfile N中从前往后写入，写到iblogfileN最后再从iblogfile0开始写，如下图所示：
 <img src=https://user-images.githubusercontent.com/42511180/221357098-e4dfa4b4-5cd1-486b-8e98-58daad6bfbc4.png width=60% />
 
 redo log用LSN（log sequence number）标识。LSN是redo log的逻辑物理偏移，代表redo log在逻辑ib_logfile中的物理偏移量（仅为日志数据的物理偏移，不包括ib_logfile BLOCK中的系统信息）。循环写ib_logfile过程中，为了避免覆盖仍然有效的旧redo log，需要主动失效redo log。由于redo log归根结底是描述页面修改的日志，当redo log描述的所有脏页已经刷盘成功，对应的redo log即失效。主动将一部分redo log对应的脏页刷盘，使对应的redo log失效的行为称为checkpoint。innodb通过checkpoint机制能循环使用ib_logfile，不会覆盖仍然有效的旧redo log。
