@@ -61,7 +61,7 @@ enum Log_event_type {
 
 ## 3 binlog event格式
 从MySQL5.0版本开始，binlog采用的是v4版本，v4版本的event主要由event header部分和post-header以及variable part部分组成。
-*  event header是每个event都会有的部分，并且每个event header的格式是相同的，固定为19个字节长度，在event header 中记录了event_length、type_code等信息，可以表示event的长度，event的类型，下一个event的偏移位置等信息，都可以再event header中获取到，具体如下：
+*  event header是每个event都会有的部分，并且每个event header的格式是相同的，固定为19个字节长度，event的长度，event的类型，下一个event的偏移位置等信息，都可以在event header中获取到，具体如下：
 
 |字段|字节数| 描述|
 |-|-|-|
