@@ -262,7 +262,7 @@ checkpoint_lsn之前的页面修改都已经刷入磁盘，需要重新写入数
 ## 7.2 确定恢复的终点
 log block头部的12位系统信息中，LOG_BLOCK_HDR_DATA_LEN标记了写入此block的redo log数据量。对于被填满的log block来说，该值永远为512。如果该属性的值不为512，那么此为最后一个log block。
 
-如前文所述，redo log group对应一个mini-transaction，其中的日志要么全应用，要么全抛弃。因此找到最后一个log block后，需要判断最后一个mtr是否有MLOG_SINGLE_REC_FLAG标志，或者mtr最后是否有MLOG_MULTI_REC_END日志，如果没有则说明最后一个mtr不完整，其日志将被抛弃。崩溃恢复的重点是最后一个完整的redo log group。
+如前文所述，redo log group对应一个mini-transaction，其中的日志要么全应用，要么全抛弃。因此找到最后一个log block后，需要判断最后一个mtr是否有MLOG_SINGLE_REC_FLAG标志，或者mtr最后是否有MLOG_MULTI_REC_END日志，如果没有则说明最后一个mtr不完整，其日志将被抛弃。崩溃恢复的终点是最后一个完整的redo log group。
 
 ## 7.3 Redo log前滚
 确定了崩溃恢复的redo log的起点和终点后，理论上只需要把所有redo log依次恢复到对应的页面上即可。但是逐条redo log应用的速度太慢，并且会因随机IO影响恢复效率，InnoDB在此阶段引入了哈希表：扫描redo log的起点和终点中间的redo log，根据redo log对应页面到的space id和page no计算散列值，把space id和page no相同的redo log放到哈希表的同一个槽里，如果有多个space id和page no都相同的redo log，那么它们之间使用链表连接起来，按照生成的先后顺序链接起来的。
