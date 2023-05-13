@@ -219,7 +219,7 @@ page cleaner线程刷脏有三种模式，刷脏行为与使用场景如下：
 * 2 会刷新相同extent内的脏页。
 
 ## 5.2. 自适应刷脏
-innodb的刷脏工作与buffer pool中的脏页比例有关，当脏页的百分比达到由 innodb_max_dirty_pages_pct_lwm 变量定义的低水位标记值时，将启动缓冲池脏页刷盘，该值默认为10%，将其设置为0会禁止这种早起刷脏行为。当buffer pool中的脏页比例达到innodb_max_dirty_pages_pct时，在Adaptive_flush::page_recommendation中会给出更积极的推荐值。
+innodb的刷脏工作与buffer pool中的脏页比例有关，当脏页的百分比达到由 innodb_max_dirty_pages_pct_lwm 变量定义的低水位标记值时，将启动缓冲池脏页刷盘，该值默认为10%，将其设置为0会禁止这种早期刷脏行为。当buffer pool中的脏页比例达到innodb_max_dirty_pages_pct时，在Adaptive_flush::page_recommendation中会给出更积极的推荐值。
 
 innodb负载突变可能带来的大量IO变化，如果刷脏工作不及时调整，可能需要生成sharp checkpoint，进而导致innodb的性能抖动。为避免上述情况发生，innodb引入了自适应刷脏功能，能够自动确保刷脏工作与innodb负载同步，保证平滑的整体性能。自适应刷脏的实现对应Adaptive_flush namespace。
 
