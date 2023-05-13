@@ -158,7 +158,7 @@ mtr（mini-transaction）是数据变更的一个基本单位，例如在索引�
 
 除了优化掉log_sys_t::mutex外，8.0同样优化掉了log_sys_t::flush_order_mutex。去除log_sys_t::flush_order_mutex后，innodb允许加入flush_list的脏页不再严格按照oldest modification LSN有序，而是允许一定程度的并发，因此可能出现oldest modification LSN大的脏页先加入flush_list，oldest modification LSN小的脏页后加入flush_list，并且在flush_list中的顺序也较靠后。为解决flush list的乱序问题，InnoDB引入了第二个link_buf称为recent_closed，大小为2M（INNODB_LOG_RECENT_CLOSED_SIZE_DEFAULT）。recent_closed用来追踪已经连续挂入flush list的lsn，其队尾recent_closed.m_tail代表此之前的lsn脏页都已经挂入flush_list。在recent_closed的帮助下，flush list的oldest modification LSN乱序仅存在于局部范围，即[recent_closed.m_tail, recent_closed.m_tail+2M)，recent_closed.m_tail不断推进，才能让flush list不断接受oldest modification LSN更大的页面。换言之，当前flush list最小的oldest modification LSN - 2M前的页面可以认为都已经刷入磁盘。关于recent_closed的更多使用详见下一章Checkpoint。
 
-参与redo log生成的线程比较多，包括：log_writer、log_closer、log_flusher、log_write_notifier、log_flush_notifier、用户线程等。每个线程的权责如下：
+参与redo log生成的线程比较多，包括：用户线程、log_writer、log_flusher、log_closer、log_write_notifier、log_flush_notifier等。每个线程的权责如下：
 
 * 用户线程：用户线程为mtr申请到redo log buffer中的位置后，并发写入redo log buffer。如果redo log buffer空间不足，则用户线程会唤醒log_writer线程将连续的redo log写入page cache然后释放出redo log buffer。顺序写入redo log buffer后用户线程更新reccent_written对应区间的标记，接着将脏页挂到flush list上，更新recent_closed上对应区间的标记，等待log_flusher通知日志落盘。
 * log_writer：等待被用户线程唤醒或者timeout自我唤醒。醒来后扫描recent_written，向前推进已经连续写入的redo log buffer，并将其写入page cache中，唤醒等待log_writer的用户线程或者用于辅助通知的log_write_notifier线程。写完page cache后唤醒log_flusher线程刷盘。
