@@ -128,6 +128,7 @@ TRX_UNDO_STATE|本Undo page链表所处的状态
 TRX_UNDO_LAST_LOG|本Undo page链表中最后一个Undo Log header的位置，Undo Log header的概念将在下一节介绍
 TRX_UNDO_FSEG_HEADER|本Undo page链表对应的Undo Slot段地址
 TRX_UNDO_PAGE_LIST|Undo page链表的基节点
+
 TRX_UNDO_STATE可能的状态包括：
  * TRX_UNDO_ACTIVE：活跃状态。也就是一个活跃的事务正在往这个段里边写入Undo日志。
  * TRX_UNDO_CACHED：被缓存的状态。处在该状态的Undo页面链表等待着之后被其他事务复用。
