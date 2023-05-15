@@ -231,7 +231,7 @@ Read Committed隔离级别的事务由于能实时看到已提交事务的信息
 ## 6. Undo Log在崩溃恢复中的使用（Crash Recovery）
 如第一部分Undo Log简介中所述，Undo Log也受redo Log提供的原子性保护。除了通用的一些MLOG_2BYTES、MLOG_4BYTES类型之外，Undo本身也有自己对应的redo Log类型：
 * MLOG_UNDO_INIT类型在Undo page初始化的时候记录
-* MLOG_UNDO_HDR_REUSE和MLOG_UNDO_HDR_CREATE：在分配Undo Log的时候，需要重用Undo Log header或需要创建新的Undo Log header的时候记录
+* MLOG_UNDO_HDR_REUSE和MLOG_UNDO_HDR_CREATE：重用Undo Log header或需要创建新的Undo Log header的时候记录
 * MLOG_UNDO_INSERT：在Undo Log里写入新的Undo Record时记录
 * MLOG_UNDO_ERASE_END：Undo Log跨Undo page时抹除最后一个不完整的Undo Record的操作
 
