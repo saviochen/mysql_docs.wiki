@@ -11,12 +11,12 @@ Insert Undo大类下，只对应一种Insert格式：TRX_UNDO_INSERT_REC。格�
 
 名称|  含义
 --|--|
-Next record offset|在Undo Log页面中这条记录开始的地址
+Next record offset|在Undo Log页面中这条记录结束的地址，下一条记录开始的地址
 TRX_UNDO_INSERT_REC|Undo Log类型
 Undo no|一个事务内的递增编号|
 Table id|Undo Log对应的表在数据字典中的id|
 主键各列<len，value>列表|记录了主键各列的长度，已经对应的value。例如如果主键只有一个int列，其值为10。那么此处是<4, 10>|
-Prev Record offset|在Undo Log页面中这条记录结束的地址
+Prev Record offset|在Undo Log页面中这条记录开始的地址，上一条记录结束的地址
 
 需要注意的是：当插入一条记录到表中时，聚簇索引和二级索引都需要插入相应的信息。而Undo日志并不需要针对不同的页面记录两条，只需要在TRX_UNDO_INSERT_REC类型的Undo Log中记录完整的主键信息即可。在回滚或者Crash Recovery时需要彻底删除记录时，有了TRX_UNDO_INSERT_REC中完整的主键信息，即可删除聚簇索引和二级索引上的相应记录。从这个角度来说，Undo Log是逻辑日志，与作为对比的逻辑物理日志redo Log不同。redo Log的详细介绍见《[InnoDB页面持久化](https://github.com/saviochen/mysql_docs/wiki/InnoDB%E9%A1%B5%E9%9D%A2%E6%8C%81%E4%B9%85%E5%8C%96)》
 
