@@ -143,7 +143,7 @@ InnoDB规定同一个事务向同一个Undo page中写入的Undo Log算一个Und
 名称| 含义
 --|--|
 TRX_UNDO_TRX_ID| 生成本组Undo日志的事务id
-TRX_UNDO_TRX_NO|事务提交序号，使用此序号来标记事务的提交顺序（先提交的此序号小，后提交的此序号大），与MVCC相关
+TRX_UNDO_TRX_NO|事务提交序号，使用此序号来标记事务的提交顺序（先提交的此序号小，后提交的此序号大），可以简单理解为事务提交的时间，与MVCC相关。每个readview开启时，在readview中记录一个开启时间。提交时间早于最老readview开启时间的事务的undo log自然就不再被需要。后续将展开
 TRX_UNDO_DEL_MARKS|标记本组Undo Log中是否包含由于Delete mark操作产生的Undo日志，包含的话除了清理Undo Log，还需到页面中彻底删除记录
 TRX_UNDO_LOG_START|表示本组Undo Log中第一条Undo日志的在页面中的偏移量
 TRX_UNDO_XID_EXISTS|本组Undo Log是否包含XID信息
