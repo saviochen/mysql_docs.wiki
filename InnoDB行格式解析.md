@@ -9,7 +9,7 @@ Create Table t (a int, b varchar(1000) not null, c char(100), d varchar(100)) CH
 Redundant是MySQL 5.0之前的行格式，它存储的记录是非紧凑类型的，比较占用磁盘空间。同样的页面中存储的记录行更少，索引的效率较低。目前已很少使用。`Compact`、`Dynamic`、`Compressed`三种行格式结构比较相似。由于MySQL 5.7和8.0默认的行格式为`Dynamic`，下面将展开介绍`Dynamic `行格式。
 
 ## 2 Dynamic格式
-`Dynamic`行格式的级别结构如下：
+`Dynamic`格式的cluster index的中间节点记录可简单理解为cluster index key + next level page no。下面重点介绍`Dynamic`行格式叶子节点记录，其格式如下：
 变长字段长度列表	|NULL值列表|	记录头信息|系统列| Field 1|	...	|Field N
 --|--|--|--|--|--|--|
 
@@ -58,6 +58,14 @@ DB_ROLL_PTR	|是|	7字节|	回滚指针
 
 ### 2.5 用户列
 用户列与列之间没有间隔，连续存放。
+
+### 2.6 二级索引记录格式
+二级索引本身可能重复，可能为NULL，故其键值无法构造B+树。构造二级索引的B+树的键值为二级索引+主键索引。二级索引B+树中间节点记录可以简单理解为secondary index key + cluster index key + next level page no。二级索引记录没有DB_TRX_ID和DB_ROLL_PTR，但二级索引记录同样有记录头信息（包括delete mark，heap no，next record指针等信息），其叶子节点记录格式如下：
+
+变长字段长度列表	|NULL值列表| 记录头信息| secondary key Fields|	...	| cluster index key Fields
+--|--|--|--|--|--|
+
+二级索引叶子节点记录与中间节点记录相比少了page no指针，因此搜索完二级索引之后，需要通过cluster index key再搜索cluster index，才能获取完整的记录信息，此过程称为回表。
 
 ## 3 行溢出处理
 ### 3.1 行溢出时记录的格式
