@@ -394,7 +394,7 @@ fseg_alloc_free_extent(
 	...
 
 	/* 如果FSEG_FREE非空，则从其中为segment分配extent，如果FSEG_FREE为空，
-	则从调用fsp_alloc_free_extent 为当前segment分配extent */
+	则调用fsp_alloc_free_extent从表空间为当前segment分配extent */
 	if (flst_get_len(inode + FSEG_FREE) > 0) {
 		first = flst_get_first(inode + FSEG_FREE, mtr);
 
