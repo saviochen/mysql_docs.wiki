@@ -80,6 +80,7 @@ BTR_EXTERN_LEN | 8 | 数据的总大小
 在非压缩页格式中，外部存储页的管理结构由FIl Header、Blob header、Blob data、Fil Trailer组成，溢出行中地址将指向Blob header。（关于Fil Header的介绍详见《[InnoDB页面结构](https://github.com/saviochen/mysql_docs/wiki/InnoDB%E9%A1%B5%E9%9D%A2%E7%BB%93%E6%9E%84%E8%A7%A3%E6%9E%90)》）。非压缩外部存储页的结构如下：
 
 <img width="520" alt="image" src="https://user-images.githubusercontent.com/42511180/232313941-a6a5536b-eb07-4386-82fb-133fd03639ad.png">
+
 Blob header的组成如下：
 内容 | 大小 | 含义
 -- | -- | --
