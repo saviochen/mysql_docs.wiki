@@ -12,7 +12,7 @@ FIL_PAGE_SDI| SDI是冗余备份的表元数据信息，同样以B+树存储，�
 FIL_PAGE_TYPE_UNUSED| 目前此类型暂未使用
 FIL_PAGE_UNDO_LOG | 存储undo log的回滚段页面
 FIL_PAGE_INODE|用于管理数据文件中的segment，每个inode页可以存储FSP_SEG_INODES_PER_PAGE（默认为85）个记录
-FIL_PAGE_IBUF_FREE_LIST| change buffer的空闲链表，change buffer介绍详见《[Buffer Pool详解](https://github.com/saviochen/mysql_docs/wiki/Buffer-Pool%E8%AF%A6%E8%A7%A3#23-change-buffer%E4%BC%98%E5%8C%96)》
+FIL_PAGE_IBUF_FREE_LIST| change buffer的空闲链表，change buffer介绍详见《[InnoDB Change Buffer优化](https://github.com/saviochen/mysql_docs/wiki/InnoDB-Change-Buffer%E4%BC%98%E5%8C%96)》
 FIL_PAGE_TYPE_ALLOCATED| 新分配的页面
 FIL_PAGE_IBUF_BITMAP| page_no为1、1+16384*N的页面都是FIL_PAGE_IBUF_BITMAP类型，用于记录其后16384个页面change buffer的信息
 FIL_PAGE_TYPE_SYS| 系统页
