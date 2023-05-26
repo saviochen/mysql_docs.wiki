@@ -69,7 +69,7 @@ InnoDB的用户表数据存储于FIL_PAGE_INDEX（通常称为索引页）类型
 <img width="508" alt="image" src="https://user-images.githubusercontent.com/42511180/232218568-d6179d41-65dc-46d2-8b53-e76cfab920ac.png">
 
 ### 3.1 Record
-为了更好地理解Page Header和Page Directory。先介绍InnoDB索引页中记录的排列方式。记录的格式可以按如下格式理解。
+为了更好地理解Page Header和Page Directory。先介绍InnoDB索引页中记录的排列方式。记录的格式如下：
 变长字段长度列表	|NULL 标志位|	记录头信息|系统列| Field 1|	...	|Field N
 --|--|--|--|--|--|--|
 
