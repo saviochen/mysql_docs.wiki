@@ -137,14 +137,14 @@ ibd文件中真正构建起用户数据的结构是BTREE。表中的每一个索
 
 | Index Page|
 |-|
-| FILHeader  (38)|
-|Index Header (36) |
+| FIL Header  (38)|
+| Index Header (36) |
 | Fseg Header (20) |
 | System Records (26) |
 | User Records|
 | Free Space|
 | Page Directory |
-|FIL trailer (8) |
+| FIL trailer (8) |
 
  innodb按行存放数据。当前MySQL支持等行格式包括antelope（compact和redundant），和barracuda（dynamic和compressed）。barracuda与antelope主要区别在于其处理行外数据等方式，barracuda只存储行外数据等地址指针，不像antelope一样存放768字节的行前缀内容。以compact行格式为例介绍行格式的具体内容，如下图所示，行由变长字段长度列表、NULL标志位、记录头信息、系统列、用户列组成。记录头信息中存放删除标志、列总数、下行相对偏移等信息、系统列包括rowID、transactionID、rollback pointer等组成。
 
