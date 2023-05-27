@@ -205,7 +205,7 @@ READ UNCOMMITTED隔离级别的事务能直接读取其他未提交的事务修�
 
 trx_id：事务id是一个不断递增的数字，当事务对某个表进行了增删改时，InnoDB就会为他分配一个独一无二的事务id。服务器在内存中会维护一个全局的事务id，每次为某个事务分配事务id后，就自增1。当这个变量是256的倍数时，该值就会持久化到系统表空间中page no为5的FSP_TRX_SYS_PAGE_NO页面中。当数据库重启时，会读取该持久化的事务id，并加上512，并继续分配事务ID。trx_id可以认为是为MVCC判断可见性服务的。
 
-trx_no：trx_id用自增数字标识了事务的开始顺序，trx_no则是用来标识事务提交顺序的。在一个事务提交时，会为这个事务生成一个名为事务no的值，该值用来表示事务提交的顺序，先提交的事务no值小，后提交的事务的事务no值大。事务提交时，会把事务no值填入Undo Log header的trx_Undo_trx_no中。trx_no可以理解为判断Undo Log能否Purge服务的。关于trx_no的使用，将在Undo的清理中介绍。
+trx_no：trx_id用自增数字标识了事务的开始顺序，trx_no则是用来标识事务提交顺序的。在一个事务提交时，会为这个事务生成一个名为事务no的值，该值用来表示事务提交的顺序，先提交的事务no值小，后提交的事务的事务no值大。事务提交时，会把事务no值填入Undo Log header的TRX_UNDO_TRX_NO中。trx_no可以理解为判断Undo Log能否Purge服务的。关于trx_no的使用，将在Undo的清理中介绍。
 
 了解了trx_id和trx_no的含义后，下面来了解Readview的主要内容：
 名称| 含义
