@@ -247,7 +247,7 @@ Redo log能将一个页面从完整的状态，变为另一个完整的状态，
 <img src=https://upload-images.jianshu.io/upload_images/5853159-67a89842e9556f25.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240 width=45% />
 
 
-虽然Double write虽然导致在刷脏时调用更多fsync操作，而硬盘的fsync性能是很慢的, 所以它会降低mysql的整体性能。但是Double write buffer写入磁盘共享表空间这个过程是连续存储，是顺序写，性能影响不太大(约占写的%10)，牺牲一点写性能来保证数据页的完整还是很有必要的。
+虽然Double write虽然导致在刷脏时调用更多fsync操作，而硬盘的fsync性能是很慢的, 所以它会降低mysql的整体性能。但是Double write buffer写入磁盘共享表空间这个过程是连续存储，是顺序写，性能影响不太大(约占写的10%)，牺牲一点写性能来保证数据页的完整还是很有必要的。
 
 ## 6.2 Double write的崩溃恢复
 如果操作系统在将页写入磁盘的过程中发生崩溃，在恢复过程中发现页面Fil_header和Fil_trailer中前后checksum不一致，innodb存储引擎可以从共享表空间的Double write中找到该页的一个最近的副本，将其复制到表空间文件，再应用redo log，就完成了恢复过程。
