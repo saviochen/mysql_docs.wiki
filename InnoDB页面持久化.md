@@ -272,7 +272,7 @@ log block头部的12位系统信息中，LOG_BLOCK_HDR_DATA_LEN标记了写入�
 ## 7.4 Undo log回滚
 在redo log完整前滚后，需要通过undo log回滚掉服务器崩溃时中间状态的事务。
 
-undo log回滚的大致步骤为：先扫描所有回滚段的undo slot，根据undo slot处于的active、prepared等状态恢复崩溃之前的事务场景。提交处于非active、prepared状态的事务，回滚处于active状态的事务，最后留下prepared状态的事务。随后进入XA Recover阶段，MySQL使用内部XA，即通过Binlog和InnoDB做XA恢复。在初始化完成引擎后，Server层会开始扫描Binlog文件中记录的XID。由于Binlog rotate时都会保证前一个Binlog文件中的事务已经提交并且redo Log已经sync到磁盘，所以只需要扫描最后一个Binlog文件即可。比较Binlog文件中XID和InnoDB层的事务XID，如果如果XID已经存在于Binlog中了，对应的事务需要提交；否则需要回滚事务。关于undo log的更多介绍详见《[InnoDB Undo Log详解](https://github.com/saviochen/mysql_docs/wiki/InnoDB-Undo-Log%E8%AF%A6%E8%A7%A3)》.
+undo log回滚的大致步骤为：先扫描所有回滚段的undo slot，根据undo slot处于的active、prepared等状态恢复崩溃之前的事务场景。提交处于非active、prepared状态的事务，回滚处于active状态的事务，最后留下prepared状态的事务。随后进入XA Recover阶段，MySQL使用内部XA，即通过Binlog和InnoDB做XA恢复。在初始化完成引擎后，Server层会开始扫描Binlog文件中记录的XID。由于binlog rotate的binlog文件中对应的事务一定是已经提交的，所以只需要扫描最后一个Binlog文件即可。比较Binlog文件中XID和InnoDB层的事务XID，如果如果XID已经存在于Binlog中了，对应的事务需要提交；否则需要回滚事务。关于undo log的更多介绍详见《[InnoDB Undo Log详解](https://github.com/saviochen/mysql_docs/wiki/InnoDB-Undo-Log%E8%AF%A6%E8%A7%A3)》。
 
 # 8 参考文献
 1. https://dev.mysql.com/blog-archive/mysql-8-0-new-lock-free-scalable-wal-design/
