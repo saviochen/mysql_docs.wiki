@@ -112,7 +112,7 @@ TRX_UNDO_PAGE_START|表示在当前页面中是从什么位置开始存储Undo L
 TRX_UNDO_PAGE_FREE|与上面的TRX_UNDO_PAGE_START对应，表示当前页面中存储的最后一条Undo日志结束时的偏移量，或者说从这个位置开始，可以继续写入新的Undo Log
 TRX_UNDO_PAGE_NODE|代表一个List Node结构。详细内容包括：Prev Node page number、Prev Node offset、Next Node page number、Next Node offset。通过本Node，可以将Undo page连成链表
 
-Undo Slot的第一个页面，即Undo page链表的链表头与其后的Undo page少有不同，其在Undo page header之后，还有一个Undo Log segment header的结构。Undo Slot的第一个页面的结构如下所示：
+Undo Slot的第一个页面，即Undo page链表的链表头与其后的Undo page稍有不同，其在Undo page header之后，还有一个Undo Log segment header的结构。Undo Slot的第一个页面的结构如下所示：
 名称| 含义
 --|--|
 Fil_header|InnoDB页面的通用文件头
