@@ -9,7 +9,7 @@ redo log用LSN（log sequence number）标识。LSN是redo log的逻辑物理偏
 ib_logfile以512B为单位划分成block，block分为系统block和记录redo log的log block，所有block最后4个字节记录用于校验block一致性的checksum。每个ib_logfile文件的前4个block为系统block，后续是存储redo log的log block。ib_logfile的宏观结构如下：
 <img src=https://user-images.githubusercontent.com/42511180/233878023-f9fdefc3-1ba4-428e-a6f8-9004d5769702.png width=95% />
 
-上述iblogfiile的系统block的信息含义如下（详见log0log.h文件）：
+上述iblogfile的系统block的信息含义如下（详见log0log.h文件）：
 <br class="Apple-interchange-newline">
 
 偏移 | 名称 | 含义
