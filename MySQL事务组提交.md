@@ -24,6 +24,6 @@ MySQL 5.6 的组提交逻辑中，每个事务各自做 prepare 并写 redo，�
 2. leader 调用 ha_flush_logs 做一次 redo write/sync，一次性将所有线程的 redo 刷盘。
 3. 将队列中 thd 的所有 binlog cache 写到 binlog 文件中。
 
-优化后两阶段提交的步骤变为：prepare【innodb层不再写flush redo】-> flush【把innodb层write/sync redo的工作移动至此，将binlog cache写入binlog文件】->sync【将多个线程的 binlog 合并一次刷盘，对 binlog 文件做 fsync操作】->commit【各个线程按顺序做 InnoDB commit 操作】
+优化后两阶段提交的步骤变为：prepare【innodb层不再write/sync redo】-> flush【把innodb层write/sync redo的工作移动至此，将binlog cache写入binlog文件】->sync【将多个线程的 binlog 合并一次刷盘，对 binlog 文件做 fsync操作】->commit【各个线程按顺序做 InnoDB commit 操作】
 
-这个优化是将 redo 的刷盘延迟到了 binlog group commit 的 flush stage 之中，sync binlog 之前。通过延迟写 redo 的方式，为 redo 做了一次组写入，这样 binlog 和 redo 都进行了优化。
+这个优化是将 redo 的刷盘延迟到了 binlog group commit 的 flush stage 之中，sync binlog 之前。通过延迟write/sync redo 的方式，为 redo 做了一次组写入，这样 binlog 和 redo 都进行了优化。
