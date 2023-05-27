@@ -64,7 +64,7 @@ index_col_info len|表示索引各列所占的空间 + index_col_info len本身�
 索引各列<pos，len，value>列表|索引列表
 Prev Record offset|在Undo Log页面中这条记录结束的地址
 
-* 更新列旧值<pos，old_len，old_value>列表与索引各列<pos，len，value>列表中的pos是列在记录中的位置，包含了row_id、trx_id、roll_ptr等隐藏列。如果用户记录中没有主键，那么row_id的pos为0，trx_id的pos为1，roll_ptr的pos为2，第一个用户列的pos为3。
+* 更新列旧值<pos，old_len，old_value>列表与索引各列<pos，len，value>列表中的pos是列在记录中的位置，包含了row_id、trx_id、roll_ptr等隐藏系统列。如果用户记录中没有主键，那么row_id的pos为0，trx_id的pos为1，roll_ptr的pos为2，第一个用户列的pos为3。
 * 索引各列<pos，len，value>列表主要是为了辅助Purge操作清理二级索引而记录的。对于TRX_UNDO_DEL_MARK_REC而言，由于在Purge时需要清理二级索引上的记录。所以记录包含在二级索引中的所有列的信息。对于TRX_UNDO_UPD_EXIST_REC、TRX_UNDO_UPD_DEL_REC而言，只有更新的列包含二级索引的列时才记录。否则的话是不会添加这个部分的。
 
 
