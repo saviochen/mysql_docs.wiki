@@ -215,14 +215,14 @@ buf_page_get_gen
 
 ### 4.2.7. buf_read_page_low
 此函数的第四参数mode并非Page_fetch，而是BUF_READ_IBUF_PAGES_ONLY和BUF_READ_ANY_PAGE二选一，前者是指读取ibuf页面。
-2. 支持同步和异步读取，如果是ibuf_bitmap或者系统表空间事务头页面（0，5）则直接不论传入的参数是同步读取还是异步读取，都改为同步读取。
-3. 使用buf_page_init_for_read准备一个空block，函数逻辑后续有详细介绍。
-4.  如果是同步模式，调用thd_wait_begin，准备同步等待io完成。
-5. 如果是压缩页面的话，读入的内存位置是bpage->zip.data，否则是((buf_block_t *)bpage)->frame。调用fil_io读取页面。
-6. 如果是同步模式，调用thd_wait_end，表示同步io结束。
-7. 如果出现表空间不存在等情况导致io不成功，调用buf_read_page_handle_error报错。
-8. 如果是同步模式，调用buf_page_io_complete。buf_page_io_complete简单分两类BUF_IO_READ、BUF_IO_WRITE。对于BUF_IO_READ，通过页面前后的checksum检查页面是否损坏，损坏的话，得看srv_force_recovery的级别，如果低于SRV_FORCE_IGNORE_CORRUPT，则使用报错。没有报错则修改页面状态为BUF_IO_NONE，更新统计信息；对于BUF_IO_WRITE则是加锁后调用buf_flush_write_complete将页面移除flush_list，更新相应统计信息。
-9. 返回。
+1. 支持同步和异步读取，如果是ibuf_bitmap或者系统表空间事务头页面（0，5）则直接不论传入的参数是同步读取还是异步读取，都改为同步读取。
+2. 使用buf_page_init_for_read准备一个空block，函数逻辑后续有详细介绍。
+3.  如果是同步模式，调用thd_wait_begin，准备同步等待io完成。
+4. 如果是压缩页面的话，读入的内存位置是bpage->zip.data，否则是((buf_block_t *)bpage)->frame。调用fil_io读取页面。
+5. 如果是同步模式，调用thd_wait_end，表示同步io结束。
+6. 如果出现表空间不存在等情况导致io不成功，调用buf_read_page_handle_error报错。
+7. 如果是同步模式，调用buf_page_io_complete。buf_page_io_complete简单分两类BUF_IO_READ、BUF_IO_WRITE。对于BUF_IO_READ，通过页面前后的checksum检查页面是否损坏，损坏的话，得看srv_force_recovery的级别，如果低于SRV_FORCE_IGNORE_CORRUPT，则使用报错。没有报错则修改页面状态为BUF_IO_NONE，更新统计信息；对于BUF_IO_WRITE则是加锁后调用buf_flush_write_complete将页面移除flush_list，更新相应统计信息。
+8. 返回。
 
 ### 4.2.8. buf_page_init_for_read
 1. BUF_READ_IBUF_PAGES_ONLY是ibuf的预读路径。该类型下，recv_no_ibuf_operations为false（没有进行crash recovery），并且目标页面不是ibuf的层次结构中的2层或者3层页面（ibuf_page函数范围false），则返回nullptr。
