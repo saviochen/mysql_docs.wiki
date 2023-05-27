@@ -100,9 +100,9 @@ MLOG_COMP_PAGE_CREATE_SDI | 创建compact类型的SDI页面。
 
 type | space_id | page_no | n_filed | n_unique | field_len | current rec offset | record length and storage flag | info bits | record origin offset | mismatch index | record data
 -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | --
-类型 | 表空间编号 | 页面偏移 | 列个数 | 能唯一决定一条记录的列个数 | 每个列的长度 | 当前列的页内偏移（需要修改该记录的next_record指针） | 新记录的end segment length和extra info storage flag | 新记录的extra_size和data_len和上一记录相同时不写入，不同时写入新记录的info bits、record origin offset、mimatch index | 为节省空间只存储与上一记录不同的数据部分
+类型 | 表空间编号 | 页面偏移 | 列个数 | 能唯一决定一条记录的列个数 | 每个列的长度 | 当前列的页内偏移（需要修改该记录的next_record指针） | 新记录的end segment length和extra info storage flag | 新记录的extra_size和data_len和上一记录相同时不写入，不同时写入新记录的info bits、record origin offset、mismatch index | 为节省空间只存储与上一记录不同的数据部分
 
-为了尽可能让redo log节省空间，MLOG_COMP_REC_INSERT会尽可能复用插入的记录的前一记录的数据，只存储插入的记录与上一记录不同的数据部分，上表中mimatch index表示插入的记录与当前记录比对中，不一致的长度，record data中则记录了这一部分数据。
+为了尽可能让redo log节省空间，MLOG_COMP_REC_INSERT会尽可能复用插入的记录的前一记录的数据，只存储插入的记录与上一记录不同的数据部分，上表中mismatch index表示插入的记录与当前记录比对中，不一致的长度，record data中则记录了这一部分数据。
 
 ## 2.3. 用于表空间或批量页面的逻辑物理日志
 此类redo log记录对一个space文件的创建、重命名、修改，或者记录批量页面的修改。由于文件操作的REDO是在文件操作结束后才记录的，因此在恢复的过程中看到这类日志时，说明文件操作已经成功，因此在crash recovery中大多只是做对文件状态的检查。此类redo log具体类型和对应的含义如下：
