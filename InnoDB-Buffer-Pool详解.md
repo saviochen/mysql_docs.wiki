@@ -22,11 +22,12 @@ Innodb支持数据页压缩，压缩页的大小在建表的时候指定，目�
 #### 1.1.3.1. Buffer pool page结构
 buf_block_t主要包含以下信息：
 
-描述页所属space ID、文件内偏移的page no、页面大小、IO状态、最新修改的LSN、最老修改的LSN、zip压缩页面原始数据、用于链接到page hash节点等信息的结构buf_page_t。buf_page_t处于buf_block_t的第一项，方便二者之间灵活转化。
-指向存储页面数据的内存地址frame。
-页面mutex，用于保护buf_fix_count、io_fix等页面状态等。
-是否处于unzip LRU list、withdraw list等信息，这些链表的含义将在1.2节中介绍。
-其他信息。
+* 描述页所属space ID、文件内偏移的page no、页面大小、IO状态、最新修改的LSN、最老修改的LSN、zip压缩页面原始数据、用于链接到page hash节点等信息的结构buf_page_t。buf_page_t处于buf_block_t的第一项，方便二者之间灵活转化。
+* 指向存储页面数据的内存地址frame。
+* 用于保护buf_fix_count、io_fix等页面状态的页面mutex。
+* 是否处于unzip LRU list、withdraw list等信息，这些链表的含义将在1.2节中介绍。
+* 其他信息。
+
 每个buffer pool page的buf_block_t和frame等信息于buf_chunk_init函数中被初始化。在使用allocate_chunk分配到chunk的空间后，chunk内所有页面的buf_block_t连在一起从内存前向后初始化，chunk内所有frame连在一起，从内存后向前初始化，最左侧的buf_block_t控制最左侧的frame，如下图所示：
 ![image](https://user-images.githubusercontent.com/42511180/221355140-e698739e-a69e-43be-a956-791b1ad428c4.png)
 
