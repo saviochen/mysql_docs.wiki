@@ -26,7 +26,7 @@ DML运行过程中会实时将二级索引信息变化更新到FIL_PAGE_IBUF_BIT
 
 二级索引记录没有trx_id这一系统列，这为缓存purge线程删除记录操作带来了困难，难以区分真正要删除掉的记录。为避免purge线程删除操作误删用户reinsert的二级索引记录，如果purge操作先进入ibuf_insert，则用户后续的insert操作将放弃缓存插入，转而读取物理页面；如果insert操作先进入ibuf_insert，则purge操作也放弃缓存删除。
 
-change buffer页面的与普通索引页面相同，其修改也是先记录redo日志后刷盘，在crash recover时，同样需要redo来保证一致性。change buffer可以理解为记录在index page上的二级索引更改日志。
+change buffer页面的与普通索引页面相同，其修改也是先记录redo日志后刷盘，在crash recovery时，同样需要redo来保证一致性。change buffer可以理解为记录在index page上的二级索引更改日志。
 
 ## 3 缓存条件
 只有满足一定条件时，二级索引变更才会被change buffer缓存，判断条件如下（ibuf_should_try）：
