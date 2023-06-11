@@ -16,9 +16,9 @@ AHI的key与用户的查询条件相关，每个索引（dict_index_t）都包�
 
 1. 再次判断innodb_adaptive_hash_index参数打开，并且当前索引非临时表索引。
 2. 加AHI的S锁，如果当前页面已经创建AHI并且与当前search_info不同，则解锁后调用btr_search_drop_page_hash_index删除旧AHI索引，否则直接解开S锁。
-3. 根据当前search_info挑选出具有代表性的记录，计算hash fold值，并记录在folds和recs两个数组中。举例，假设page上记录为 (2,1), (2,2), (5, 3), (5, 4), (7, 5), (8, 6)，n_fields＝１
-  * 若left_most为true，则hash存储的记录为(2,1) , (5, 3), (7, 5), (8,6)
-  * 若left_most为false，则hash存储的记录为(2, 2), (5, 4), (7,5), (8, 6)
+3. 根据当前search_info挑选出具有代表性的记录，计算hash fold值，并记录在folds和recs两个数组中。举例，假设page上记录为 (2,1), (2,2), (5, 3), (5, 4), (7, 5), (8, 6)，n_fields＝1。
+  * 若left_most为true，则hash存储的记录为(2,1) , (5, 3), (7, 5), (8,6)。
+  * 若left_most为false，则hash存储的记录为(2, 2), (5, 4), (7,5), (8, 6)。
 4. 重新加上AHI的X锁，检查block上的search_info，如果发生变化则放弃本次AHI构建，否则插入上一步准备好的folds和recs两个数组，插入AHI中。
 5. 解开AHI的X锁，释放folds和recs两个数组的内存。
 
