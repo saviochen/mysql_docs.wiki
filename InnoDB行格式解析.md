@@ -65,7 +65,7 @@ DB_ROLL_PTR	|是|	7字节|	回滚指针
 变长字段长度列表	|NULL值列表| 记录头信息| secondary key Fields|	...	| cluster index key Fields
 --|--|--|--|--|--|
 
-二级索引叶子节点记录与中间节点记录相比少了page no指针，因此搜索完二级索引之后，需要通过cluster index key再搜索cluster index，才能获取完整的记录信息，此过程称为回表。
+二级索引叶子节点记录与中间节点记录相比少了page no指针。二级索引叶子节点记录中没有记录对应记录在cluster index中的page no，因此搜索完二级索引之后，需要通过cluster index key再搜索cluster index，才能获取完整的记录信息，此过程称为回表。
 
 ## 3 行溢出处理
 ### 3.1 行溢出时记录的格式
