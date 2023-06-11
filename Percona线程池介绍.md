@@ -78,7 +78,7 @@ threadpool_workaround_epoll_bug | 是否绕过linux2.x中的epoll bug，该bug�
 
 
 ## 5 总结
-本文从背景、原理、架构、实现、优化方向、参数状态等方面介绍了percona-线程池。此外，还简单介绍了TXSQL关于线程池的动态启停、负载均衡以及快速断连等的优化。
+本文从背景、原理、架构、实现、优化方向、参数状态等方面介绍了percona-线程池。此外，还简单介绍了线程池的动态启停、负载均衡以及监听优化等的优化方向。
 
 ## 6 参考文献
 * https://www.percona.com/blog/2013/03/16/simcity-outages-traffic-control-and-thread-pool-for-mysql/
