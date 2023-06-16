@@ -100,7 +100,7 @@ BTR_BLOB_HDR_NEXT_PAGE_NO | 4 | 如果当前页面未能存储所有字段的全
 <img width="525" alt="image" src="https://user-images.githubusercontent.com/42511180/232313956-fc217889-c277-48c2-87e2-4af04b3274d8.png">
 
 ## 4 其他行格式对比
-### 4.2 Redundant
+### 4.1 Redundant
 如前所述，`Redundant`是非紧凑型行格式，比较占用磁盘空间。`Redundant`行格式与`Dynamic`格式的不同之处在于并没有区分定长和变长字段，而是将所有列占用的存储空间都逆序存储在字段长度偏移列表中。并且 `Redundant`格式并不存在NULL值列表，使用字段长度值的第1位来判断字段是否为空，如果第1位为1，则为空。因为第1位用来记录字段是否为NULL，所以一个字节所能表示的最大长度为127。
 
 `Redundant`格式的记录头占用了6个字节，分为了9部分，相较于`Dynamic`格式多了n_field和1byte_offs_flag字段，少了record_type字段，格式如下所示：
