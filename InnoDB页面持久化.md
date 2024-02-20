@@ -134,7 +134,7 @@ crash recovery中一个重要步骤是确认space_id和数据文件路径的对�
 ## 2.4. log group标记
 前文已经提到在log block header中LOG_BLOCK_FIRST_REC_GROUP用于标记该block内，mtr（mini-transaction）中第一条redo log的位置。redo log类型中同样有一种与mtr相关的类型MLOG_MULTI_REC_END。在介绍这些内容之前，先来了解mtr。
 
-mtr（mini-transaction）是数据变更的一个基本单位，例如在索引页面上插入一条记录时，该记录的前一条记录next_record指针需要修改，页头INDEX header中的Last Insert Position、Last Insert Position等信息需要修改、页面尾部的slot也需要修改。与此同时，二级索引也需要进行数据更新。如果记录插入导致了索B+树分裂，还需要初始化新的索引页面，移动索引记录。前述操作的修改要么全不做，要么全部完成，这是一个基本的动作单位，不允许出现中间状态。上述的所有动作合在一起称为mini-transaction（mtr），其产生的日志称为log group。由此可见，一个mtr由一道多条redo log组成，一个sql语句由一到多个mtr组成，一个事务由多一到多条sql操作组成，如下图所示：
+mtr（mini-transaction）是数据变更的一个基本单位，例如在索引页面上插入一条记录时，该记录的前一条记录next_record指针需要修改，页头INDEX header中的PAGE_LAST_INSERT、PAGE_N_RECS、PAGE_N_DIRECTION 等信息需要修改、页面尾部的slot也需要修改。与此同时，二级索引也需要进行数据更新。如果记录插入导致了索B+树分裂，还需要初始化新的索引页面，移动索引记录。前述操作的修改要么全不做，要么全部完成，这是一个基本的动作单位，不允许出现中间状态。上述的所有动作合在一起称为mini-transaction（mtr），其产生的日志称为log group。由此可见，一个mtr由一道多条redo log组成，一个sql语句由一到多个mtr组成，一个事务由多一到多条sql操作组成，如下图所示：
 
 ![image](https://user-images.githubusercontent.com/42511180/221357426-2ebdf97a-b316-4887-ae98-2a338aed17f1.png)
 
