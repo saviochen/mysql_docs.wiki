@@ -163,7 +163,7 @@ mtr（mini-transaction）是数据变更的一个基本单位，例如在索引�
 * 用户线程：用户线程为mtr申请到redo log buffer中的位置后，并发写入redo log buffer。如果redo log buffer空间不足，则用户线程会唤醒log_writer线程将连续的redo log写入page cache然后释放出redo log buffer。顺序写入redo log buffer后用户线程更新reccent_written对应区间的标记，接着将脏页挂到flush list上，更新recent_closed上对应区间的标记，等待log_flusher通知日志落盘。
 * log_writer：等待被用户线程唤醒或者timeout自我唤醒。醒来后扫描recent_written，向前推进已经连续写入的redo log buffer，并将其写入page cache中，唤醒等待log_writer的用户线程或者用于辅助通知的log_write_notifier线程。写完page cache后唤醒log_flusher线程刷盘。
 * log_flusher：等待log_writer唤醒或者被用户线程调用flush_to_disk模式的log_write_up_to直接唤醒。log_flusher如果发现当前写入page cache的write_lsn大于上次刷盘的lsn，即产生了新的刷盘需求，则将增量的部分刷入磁盘，唤醒用户线程或者用户辅助通知的log_flush_notifier线程。
-* log_closer：不等待任何条件变量，每隔一段时间扫描recent_closed，先前推进，recent_closed.m_tail代表之前的lsn已经都挂在flush_list上了，用来取checkpoint时用。
+* log_closer：不等待任何条件变量，每隔一段时间扫描recent_closed，向前推进，recent_closed.m_tail代表之前的lsn已经都挂在flush_list上了，用来取checkpoint时用。
 * log_write_notifier/log_flush_notifier：write_events[]，flush_events[]两个数组默认有2048个slot，目的是为了尽可能精确通知目标线程，防止无效唤醒。如果本次写入的lsn落在相同的slot中，则log_writer和log_flusher会选择直接通知相应的用户，如果落在多个slot中，则log_writer和log_flusher会选择唤醒log_write_notifier/log_flush_notifier，避免亲自做大量的通知工作，影响redo log的写入效率。
 
 # 4. Checkpoint
