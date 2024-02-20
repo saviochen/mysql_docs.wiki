@@ -5,7 +5,7 @@
 Undo Log的类型总体而言，分为两大类：Insert Undo和Update Undo。
 
 ### 2.1 Insert Undo
-Insert Undo是事务Insert记录时产生的Undo Log。Insert操作之所以要记录Undo，是方便在用户手动rollback或者事务运行中间系统崩溃，需要通过Crash Recovery删除记录时方便。严格来说，以某种方式标记新插入的记录，再通过全表扫描删除这些新插入，但也被回滚的记录也是可以的，但这样效率太低了。
+Insert Undo是事务Insert记录时产生的Undo Log。Insert操作之所以要记录Undo，是方便在用户手动rollback或者事务运行中间系统崩溃，需要通过Crash Recovery删除记录时方便。严格来说，以某种方式标记新插入的记录，再通过全表扫描删除这些新插入的但被回滚的记录也是可以的，但这样效率太低了。
 
 Insert Undo大类下，只对应一种Insert格式：TRX_UNDO_INSERT_REC。格式如下：
 
