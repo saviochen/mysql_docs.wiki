@@ -25,4 +25,4 @@ MySQL采用了如下的过程实现内部XA的两阶段提交：
 * 在commit阶段，当没有成功写入binlog时崩溃，则会回滚。
 * 如果已经写入binlog，在写入innodb commit标志时崩溃，则重新写入commit标志，完成提交。
 
-注意：上述过程中redo log其实不会记录XID，这样写只是为了简化内部XA的流程，因此XA中与undo log的相关的实现细节：实际上XID是记录在undo page上的undo log header中，而undo page也是受redo log保护。undo log的详细介绍见《[InnoDB Undo Log详解](https://github.com/saviochen/mysql_docs/wiki/InnoDB-Undo-Log%E8%AF%A6%E8%A7%A3)》。
+注意：上述过程中redo log其实不会记录XID，这样写只是为了简化内部XA的流程，隐藏MySQL内部XA中与undo log的相关的实现细节，实际上XID是记录在undo page上的undo log header中，而undo page也是受redo log保护。undo log的详细介绍见《[InnoDB Undo Log详解](https://github.com/saviochen/mysql_docs/wiki/InnoDB-Undo-Log%E8%AF%A6%E8%A7%A3)》。
