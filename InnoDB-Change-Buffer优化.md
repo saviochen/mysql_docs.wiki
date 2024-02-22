@@ -53,4 +53,4 @@ change buffer页面的与普通索引页面相同，其修改也是先记录redo
 * 对某个表执行flush table for export操作时，会调用ibuf_merge_space强制合并change buffer（row_quiesce_table_start）。合并change buffer是为flush for export准备的，避免准备拷贝的ibd文件对change buffer有依赖。
 
 ## 5 总结
-本文从原理、实现、缓存实际、合并实际等方面介绍了InnoDB Change Buffer优化。
+本文从原理、实现、缓存时机、合并时机等方面介绍了InnoDB Change Buffer优化。
