@@ -150,7 +150,7 @@ mtr（mini-transaction）是数据变更的一个基本单位，例如在索引�
 
 <img src=https://user-images.githubusercontent.com/42511180/221357459-c59b98ed-d14d-4dd5-9668-0f9df51ea363.png width=50% />
 
-5.7以及更早的设计当中，使用log_sys_t::mutex确保mtr->Impl->m_log中的日志有序拷贝到redo log buffer中，使用log_sys_t::flush_order_mutex确保脏页能有序插入flush list。这样的设计其实已经使用了锁拆分的思想，mtr->Impl->m_log的日志拷贝和脏页插入flush list使用一把大锁是没有问题的，而拆分成两个锁，可以让脏页插入flush list的过程不影响mtr->Impl->m_log的日志拷贝到redo log buffer。即使如此，当大量的用户提交mtr时，上述模块仍然是性能瓶颈点。
+5.7以及更早的设计当中，使用log_sys_t::mutex确保mtr->Impl->m_log中的日志有序拷贝到redo log buffer中，使用log_sys_t::flush_order_mutex确保脏页能有序插入flush list。为了避免出现LSN打的脏页先于LSN小的脏页进入flush list的情况，获取log_sys_t::flush_order_mutex前，log_sys_t::mutex还不能释放，等到获取到了log_sys_t::flush_order_mutex锁后，才能释放log_sys_t::mutex。这样的设计其实已经使用了锁拆分的思想，mtr->Impl->m_log的日志拷贝和脏页插入flush list使用一把大锁是没有问题的，而拆分成两个锁，可以让脏页插入flush list的过程不影响mtr->Impl->m_log的日志拷贝到redo log buffer。即使如此，当大量的用户提交mtr时，上述模块仍然是性能瓶颈点。
 
 8.0优化了上述架构，实现了无锁化。简而言之，mtr在提交之前，用户线程已知晓其日志量，因此先更新全局的log_t::sn拿到mtr对应的sn区间，再通过sn到lsn的转化（log_translate_sn_to_lsn）以及lsn与redo log buffer的对应关系，计算出此mtr的日志在log buffer中位置。所有mtr都能通过上述方式并发计算出其mtr->Impl->m_log在redo log buffer中的对应位置，再并发拷贝。通过这种并发拷贝的方式，避免了维护redo log buffer拷贝顺序的log_sys_t::mutex。但由此而来的问题是不同mtr的拷贝速度不同，lsn大的mtr可能先完成redo log的拷贝，lsn小的mtr可能尚未拷贝完成，即redo log buffer中出现了空洞。出现空洞的redo log buffer无法持久化到磁盘中，需要找到一个办法找出redo log buffer中不存在空洞的最大lsn。
 
