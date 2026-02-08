@@ -194,8 +194,6 @@ SERIALIZABLE	|Not Possible	|Not Possible	|Not Possible
 
 READ UNCOMMITTED隔离级别的事务能直接读取其他未提交的事务修改过的记录，对并发的限制不大。SERIALIZABLE隔离级别的事务来说，所有记录的访问必须加速，可以改善的空间也不大。为了提高READ COMMITTED和REPEATABLE READ级别的读-写，写-读的并发能力。InnoDB提出了一致性读的概念，即通过多版本并发控制（MVCC）达到记录在被一个事务更新后，仍然能被另一个事务读取的效果。本部分将介绍其原理。
 
-注意：InnoDB在稍后介绍的Readview的帮助下，能识别出比当前事务发生更晚的事务，因此REPEATABLE READ模式不会出现幻读现象。
-
 ### 5.1 版本链
 在《[InnoDB行格式解析](https://github.com/saviochen/mysql_docs/wiki/InnoDB%E8%A1%8C%E6%A0%BC%E5%BC%8F%E8%A7%A3%E6%9E%90)》中介绍过，InnoDB的行都包括以下两个隐藏系统列：
 * trx_id：每次修改记录时，都会将修改的事务ID记录在此处。
@@ -229,6 +227,7 @@ m_low_limit_no|此Readview创建时能看到的最大的trx_no
 
 Read Committed隔离级别的事务由于能实时看到已提交事务的信息，所以它每次查询前都需要更新自己的Readview。而Repeatable read隔离级别的事务要保证事务提交前数据是可重复读取的，所以只会在第一次执行查询语句时生成一个Readview，之后的查询就不会重复生成了。
 
+注意：InnoDB在max_trx_id的帮助下，能识别出比当前事务发生更晚的事务，因此REPEATABLE READ模式就不会出现幻读现象了。
 
 ## 6. Undo Log在崩溃恢复中的使用（Crash Recovery）
 如第一部分Undo Log简介中所述，Undo Log也受redo Log提供的原子性保护。除了通用的一些MLOG_2BYTES、MLOG_4BYTES类型之外，Undo本身也有自己对应的redo Log类型：
