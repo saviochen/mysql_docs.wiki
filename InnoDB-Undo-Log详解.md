@@ -139,7 +139,7 @@ TRX_UNDO_STATE可能的状态包括：
 如第一部分Undo Log简介中所述，Undo page也受redo Log提供的原子性保护。考虑到普通表的Undo page修改需要写redo Log，而临时表的Undo page修改不需要写redo Log。因此，InnoDB中普通表和临时表的记录改动时产生的Undo Log要分别记录。由于Insert操作和Update操作的Undo也是分开记录的，因此一个事务可能需要最多四个Undo page链表，分别记录临时表的Insert Undo page链表、临时表的Update Undo page链表、普通表的Insert Undo page链表、普通表的Update Undo page链表，因此可能最多要占据4个Undo Slot。
 
 ### 3.3 Undo Log group
-InnoDB规定同一个事务向同一个Undo page中写入的Undo Log算一个Undo Log group，在Undo Log group内所有Undo Log紧紧相连，中间没有任何空隙。在每个Undo Log group前，都有一个Undo Log header。Undo Log header中的信息很多，如下所示：
+InnoDB规定同一个事务向同一个Undo Slot中写入的Undo Log算一个Undo Log group，在Undo Log group内所有Undo Log紧紧相连，中间没有任何空隙。在每个Undo Log group前，都有一个Undo Log header。Undo Log header中的信息很多，如下所示：
 名称| 含义
 --|--|
 TRX_UNDO_TRX_ID| 生成本组Undo日志的事务id
@@ -193,6 +193,8 @@ REPEATABLE READ|	Not Possible	|Not Possible	|Possible
 SERIALIZABLE	|Not Possible	|Not Possible	|Not Possible
 
 READ UNCOMMITTED隔离级别的事务能直接读取其他未提交的事务修改过的记录，对并发的限制不大。SERIALIZABLE隔离级别的事务来说，所有记录的访问必须加速，可以改善的空间也不大。为了提高READ COMMITTED和REPEATABLE READ级别的读-写，写-读的并发能力。InnoDB提出了一致性读的概念，即通过多版本并发控制（MVCC）达到记录在被一个事务更新后，仍然能被另一个事务读取的效果。本部分将介绍其原理。
+
+注意：InnoDB在稍后介绍的Readview的帮助下，能识别出比当前事务发生更晚的事务，因此REPEATABLE READ模式不会出现幻读现象。
 
 ### 5.1 版本链
 在《[InnoDB行格式解析](https://github.com/saviochen/mysql_docs/wiki/InnoDB%E8%A1%8C%E6%A0%BC%E5%BC%8F%E8%A7%A3%E6%9E%90)》中介绍过，InnoDB的行都包括以下两个隐藏系统列：
