@@ -188,6 +188,8 @@ innodb取checkpoint lsn的方法是min(min(value1, value2), value3)。min(value1
 3. last_checkpoint_lsn < requested_checkpoint_lsn <= log.available_for_checkpoint_lsn。即被请求的checkpoint_lsn小于当前最大允许checkpoint_lsn。 
 得到checkpoint写入许可后，log_checkpointer调用log_checkpoint生成checkpoint，在ib_logfile0的系统block中记录checkpoint信息。
 
+一句话总结：redo log buffer空间不足了会触发redo log刷盘。ib_logfile0/ib_logfile1是固定大小的循环文件。redo log的write pos追上checkpoint lsn时，存在覆盖redo log的风险，会触发checkpoint。
+
 # 5. 页面刷盘
 ## 5.1. Page cleaner
 innodb buffer pool中的被修改过的页面称为脏页，将脏页持久化到磁盘的过程称之为刷脏。5.6版本之前，刷脏工作交给innodb master线程完成。innodb master线程负责完成例如ibuf的合并、redo log的flush操作、cpu使用率统计、唤醒purge线程、大表异步删除等操作，每秒循环一次。由于master线程的工作繁忙，在5.6版本引入了新的称为page cleaner的线程专门负责刷脏，而后又在5.7.4版本中引入了多个page cleaner线程提高了刷脏的效率。下面介绍page cleaner的实现原理。
