@@ -26,7 +26,7 @@ MySQL官方在5.6中引入了一个比较简单并行复制方案，如果事务
 事务D、E、F属于另一组（它们有相同的last_committed=3）
 这里，last_committed=3表示事务D、E、F所属的组的上一个组（即A、B、C组）的最后一个事务（C）的sequence_number=3。
 ```
-因此，如果两个事务的 last_committed 值一致，这两个事务就是在一个组内提交的。
+因此，如果两个事务的 last_committed 值一致，这两个事务就是在一个组内提交的，能在从库并行回放。
 
 ## 4 Writeset并行
 在5.7中基于逻辑时钟 Logical_Clock 的并行复制仍然有不尽人意的地方，必须是在主上并行提交的事务才能在从上并行回放，如果主上并发压力不大，那么就无法享受到并行复制带来的好处。5.7 中引入了binlog_group_commit_sync_delay 和 binlog_group_commit_sync_no_delay_count 两个参数，通过让Binlog在执行fsync 前等待一小会来提高Master上组提交的比率。但是无论如何，从上并行回放的速度还是取决于主上并行提交的情况。
