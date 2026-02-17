@@ -250,13 +250,13 @@ InnoDB在Undo Log中保存了多份历史版本来实现MVCC，当某个历史�
 
 Undo Log group按提交顺序挂在回滚段的History list中，因此History list是按照trx_no排序的。因此当Purge线程执行Purge操作时，总是取最老的Readview（如果当前没有Readview则现场生成一个）中的m_low_limit_no去与回滚段History list中最小的Undo Log的trx_no对比，如果Undo Log的trx_no小于最老的Readview的m_low_limit_no，则清除对应的Undo Log。清除Undo Log时，如果发现Undo Log header中的TRX_UNDO_DEL_MARKS为true，说明其中有待彻底删除的记录。还需要到记录页面中将记录彻底删除。
 
-Undo LogPurge的具体过程如下：
+Undo Log Purge的具体过程如下：
 * 每个Undo tablespace有128个回滚段rseg，每个rseg有自己的History list。History list按照trx_no排序，trx_no小（时间最老）的Undo Log group排在最后。新提交事务，trx_no较大的Undo Log插入History list的最前端。每个Rseg会把下一个要Purge的Undo Log group的信息记录在rseg内存结构体中。包括：（last_page_no，last_offset） 表示下一个待处理的Undo Log group所在的位置；last_trx_no表示下一个待处理的Undo Log group的trx_no；last_del_marks表示下一个待处理的Undo Log group是否包含伪删除，待Purge的记录。
-* Undo Log Purge需要在所有rseg的范围内，按照Undo Log group的trx_no的大小顺序，从小到大（时间从老到近）Purge。因此purge_sys又一个名为purge_queue的优先队列，把所有rseg待purge的下一个Undo Log group安last_trx_no排序。当当前的Undo Log group处理完时，就从purge_sys->purge_queue找到下一个要处理的rseg，从该rseg的(last_page_no, last_offset, last_trx_no, last_del_marks)中读取出下一个要purge的Undo Log group的信息读取出来，写入purge_sys->iter，表示当前正在处理该Undo Log group（TrxUndoRsegsIterator::set_next)。
+* Undo Log Purge需要在所有rseg的范围内，按照Undo Log group的trx_no的大小顺序，从小到大（时间从老到近）Purge。因此purge_sys又一个名为purge_queue的优先队列，把所有rseg待purge的下一个Undo Log group按last_trx_no排序。当当前的Undo Log group处理完时，就从purge_sys->purge_queue找到下一个要处理的rseg，从该rseg的(last_page_no, last_offset, last_trx_no, last_del_marks)中读取出下一个要purge的Undo Log group的信息读取出来，写入purge_sys->iter，表示当前正在处理该Undo Log group（TrxUndoRsegsIterator::set_next)。
 * 获取到准备Purge的Undo Log group后，会根据last_del_marks判断该Undo Log group中是否有伪删除的记录，如果该值为false，表示没有要Purge的记录，将purge_sys->iter的offset设置为0，undo_no设置为0，undo_rseg_space设置SPACE_UNKNOWN,modifier_trx_id设置为0，以此表示当前Undo Log group处理完成。如果last_del_marks为true，则从Undo Log group中读取第一条Undo Log，把其offset，undo_no，undo_rseg_space， page_no设置给purge_sys->iter（trx_purge_read_undo_rec）。
 * 完成trx_purge_read_undo_rec后，会根据purge_sys->iter的offset来判断当前Undo Log group是否已经处理完，非0表示没有处理完。如果没有处理完，会在相同的Undo Log group中读取下一条要purge的Undo Log，再拷贝该Undo Log（trx_purge_get_next_rec），添加到purge_groups，用于分发给purge worker线程并行Purge。如果处理完了当前Undo Log group的所有Undo Log，则会从当前rseg的History list中读取下一个未处理的Undo Log group的信息，将其填入rseg的last_page_no，last_offset，last_trx_no，last_del_marks，并将last_trx_no与rseg作为组合插入purge_sys->purge_queue中（trx_purge_rseg_get_next_history_log)。
 
-最老的Readview决定了哪些undo log可以Purge。如果存在一个Repeatable read隔离级别的大事务久未提交，那么事务开启时的Readview将始终保留，Purge操作无法进行，系统的Undo Log不断增多，版本链不断加长，被标记delete mark后等待被彻底删除的记录也不断增加，系统的性能将受影响。
+最老的Readview决定了哪些Undo Log可以Purge。如果存在一个Repeatable read隔离级别的大事务久未提交，那么事务开启时的Readview将始终保留，Purge操作无法进行，系统的Undo Log不断增多，版本链不断加长，被标记delete mark后等待被彻底删除的记录也不断增加，系统的性能将受影响。
 
 清理Undo Log的过程称为Undo Log Truncate。其具体流程如下：
 * 每隔srv_purge_truncate_frequency(默认128）轮Purge，进行一次Undo Log Truncate。Truncate Undo Log不严格按照trx_no顺序，而是给每个rseg穿一个purge_iter_t* limit，每隔rseg逐一把trx_no小坏事limit->trx_no的Undo Log group从相应History list中移除（trx_purge_truncate_rseg_history)。
