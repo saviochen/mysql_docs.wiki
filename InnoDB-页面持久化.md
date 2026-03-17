@@ -14,7 +14,7 @@ ib_logfile以512B为单位划分成block，block分为系统block和记录redo l
 
 偏移 | 名称 | 含义
 -- | -- | --
-0 | LOG_HEADER_FORMAT | 旧版本称为LOG_GROUP_ID，表示redo log归档功能中redo log的编号。5.7中该功能已被废弃，只存在一份redo log，因此此值为0。
+0 | LOG_HEADER_FORMAT | 旧版本称为LOG_GROUP_ID，表示redo log归档功能中redo log的编号。5.7中该功能已被废弃，只存在一份redo log，因此此值为1。
 4 | LOG_HEADER_PAD1 | 暂未使用的字段，此值为0。
 8 | LOG_HEADER_START_LSN | 此日志文件中数据开始的 LSN，也就是文件偏移量为2048字节初对应的LSN值。
 16 | LOG_HEADER_CREATOR | 标识redo log是由mysql或者mysqlbackup创建，以及对应的版本号
@@ -39,7 +39,7 @@ redo log存储于log block中，log block头部有12位系统信息，具体介�
 
 偏移 | 名称 | 含义
 -- | -- | --
-0 | LOG_BLOCK_HDR_NO | block的大于0的唯一标识，允许在达到1G时圆整，如果是第一个call fil_io的block，会将最高bit设置为1。
+0 | LOG_BLOCK_HDR_NO | block的大于0的唯一标识，允许在达到1G时圆整，如果是第一个call fil_io的block，会将最高bit设置为1。该bit用于标记批量redo log block刷盘的起点，用于验证刷盘的批次是否完整。如果发现部分写，从刷盘批次起点开始抛弃redo log block即可。
 4 | LOG_BLOCK_HDR_DATA_LEN | 写入此block的redo log数据量，包括log header的12字节。最高bit用来表示是否加密。
 6 | LOG_BLOCK_FIRST_REC_GROUP | 用来表示该block内，mtr（mini-transaction）中第一条redo log的位置，如果没有则为0。mtr的概念后续会展开介绍。
 8 | LOG_BLOCK_CHECKPOINT_NO | 表示block最后被写入时log_sys->next_checkpoint_no的值。
