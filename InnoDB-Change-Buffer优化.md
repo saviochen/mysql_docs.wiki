@@ -44,7 +44,7 @@ change buffer页面的与普通索引页面相同，其修改也是先记录redo
 * 用户线程触发二级索引页面的读取时，例如用户通过二级索引查询数据（buf_page_io_complete）。
 * 尝试将缓存插入change buffer，但预估二级索引页面空间不足，可能导致页面分裂时，会调用ibuf_get_merge_page_nos从当前cursor位置附近开始的异步的change buffer merge（ibuf_insert_low）。
 * change buffer B+tree size空间变化（ibuf_contract_after_insert）：
-  * size小于innodb_change_buffer_max_size配置大小时，不做处理。
+  * size小于innodb_change_buffer_max_size配置大小时，不做处理。innodb_change_buffer_max_size默认为25%，表示change buffer占BP的25%。
   * size介于innodb_change_buffer_max_size配置大小与innodb_change_buffer_max_size配置大小 + 5之间，执行一次异步change buffer merge，位置随机。
   * size大于innodb_change_buffer_max_size配置大小 + 5 （IBUF_CONTRACT_ON_INSERT_SYNC）时，执行一次同步change buffer merge（ibuf_contract），位置随机。
   * size大于innodb_change_buffer_max_size配置大小 + 10（IBUF_CONTRACT_DO_NOT_INSERT）时，执行一次同步change buffer merge（ibuf_contract），不再允许change buffer插入。
