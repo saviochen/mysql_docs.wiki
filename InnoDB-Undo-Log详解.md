@@ -154,7 +154,9 @@ TRX_UNDO_PREV_LOG|上一组的Undo Log在页面中开始的偏移量
 TRX_UNDO_HISTORY_NODE| List Node结构，作为History链表的节点。
 
 关于xid：Undo log header 里只有一个 xid_exists 标志位，XID 在 Undo Log Header尾部扩展区，xid_exists=1 时直接偏移读取，无需遍历 undo record（trx_undo_write_xid）。Undo slot的布局如下：
-<img width="1124" height="1042" alt="image" src="https://github.com/user-attachments/assets/f0785b16-bde1-4a9c-8cf4-6ab107d1f71b" />
+
+<img width="600" height="600" alt="image" src="https://github.com/user-attachments/assets/f0785b16-bde1-4a9c-8cf4-6ab107d1f71b" />
+
 ### 3.4 Undo Log存储总结
 下面以一个事务执行的过程为契机，总结Undo Log的储存：
 
